@@ -1,0 +1,91 @@
+{
+  "model_version": "nvda-v3",
+  "model_path": "/models/versions/nvda-v3/model.joblib",
+  "model_sha256": "14e063b247964c839fc42130f7ecbc640f7523fe135e808a025404b258868e58",
+  "created_utc": "2026-12-05T06:36:17Z",
+  "family": "logreg",
+  "shrink": 0.5,
+  "base_rate": 0.5613333333333334,
+  "features": [
+    "ret1",
+    "ret2",
+    "ret5",
+    "ret10",
+    "vol5",
+    "vol20",
+    "vol_ratio",
+    "range",
+    "gap",
+    "pos20",
+    "ma20_gap",
+    "volume_rel"
+  ],
+  "trained_through": "2018-01-04",
+  "label_cutoff": "2018-01-03",
+  "training_rows": 750,
+  "data_version": {
+    "path": "snapshot:mock-01/evt-0016",
+    "sha256": "c541f467e6f6e26914a60f3cc2fcde4c81a2f6c5cf156325ebb21d2d87a2f763",
+    "rows": 1236,
+    "last_date": "2018-01-04"
+  },
+  "trigger": "drift_alert",
+  "validation": {
+    "walk_forward": {
+      "logreg": {
+        "n": 250,
+        "brier": 0.2460405225996888,
+        "baseline_brier": 0.25244222222222223,
+        "skill": 0.025359068566977228,
+        "accuracy": 0.556,
+        "up_fraction": 0.556,
+        "balanced_accuracy": 0.5
+      },
+      "hgb": {
+        "n": 250,
+        "brier": 0.24802769052847037,
+        "baseline_brier": 0.25244222222222223,
+        "skill": 0.01748729532996185,
+        "accuracy": 0.56,
+        "up_fraction": 0.556,
+        "balanced_accuracy": 0.5117635621232743
+      }
+    },
+    "holdout_candidate": {
+      "n": 120,
+      "brier": 0.24736792317603545,
+      "baseline_brier": 0.2524050925925926,
+      "skill": 0.019956686946438262,
+      "accuracy": 0.5583333333333333,
+      "up_fraction": 0.5583333333333333,
+      "balanced_accuracy": 0.5
+    },
+    "holdout_incumbent": {
+      "n": 120,
+      "brier": 0.24558117585065406,
+      "baseline_brier": 0.2524050925925926,
+      "skill": 0.027035574725716827,
+      "accuracy": 0.5583333333333333,
+      "up_fraction": 0.5583333333333333,
+      "balanced_accuracy": 0.5
+    },
+    "gate": {
+      "passed": true,
+      "checks": [
+        {
+          "name": "not_worse_than_baseline",
+          "value": 0.24736792317603545,
+          "limit": 0.2574050925925926,
+          "passed": true
+        },
+        {
+          "name": "not_worse_than_incumbent",
+          "value": 0.24736792317603545,
+          "limit": 0.24758117585065406,
+          "passed": true
+        }
+      ]
+    }
+  },
+  "mlflow_run_id": "4a803ca765524e5dbf796ce0877b9741"
+}

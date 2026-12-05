@@ -1,0 +1,193 @@
+{
+  "experiment": "nvda-direction",
+  "runs": [
+    {
+      "run_id": "006a798bd5bb4d81b092b14a2b1b20fc",
+      "run_name": "nvda-v1-bootstrap",
+      "status": "FINISHED",
+      "start_time_ms": 1796452452139,
+      "params": {
+        "family": "logreg",
+        "shrink": "0.5",
+        "logreg_C": "0.05",
+        "training_rows": "750",
+        "trained_through": "2018-02-07",
+        "holdout_rows": "120",
+        "trigger": "bootstrap"
+      },
+      "metrics": {
+        "wf_brier_logreg": 0.24498221696539849,
+        "wf_brier_hgb": 0.24702561597993075,
+        "wf_skill_logreg": 0.0231016877913911,
+        "wf_skill_hgb": 0.01495336962694549,
+        "holdout_brier": 0.2447385651906218,
+        "holdout_baseline_brier": 0.24829861111111112,
+        "holdout_accuracy": 0.5833333333333334,
+        "holdout_balanced_accuracy": 0.5,
+        "gate_passed": 1.0
+      },
+      "tags": {
+        "model_version": "nvda-v1",
+        "model_sha256": "0096c5fa2f864b2fcc9491af8ddf833da9eb53771e8f6e1ea51cbba0075d7084",
+        "data_sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48",
+        "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
+        "data_path": "/data/nvda.csv",
+        "git_commit": "unknown",
+        "app_version": "dev",
+        "decision": "promoted"
+      },
+      "artifact_uri": "mlflow-artifacts:/1/006a798bd5bb4d81b092b14a2b1b20fc/artifacts"
+    },
+    {
+      "run_id": "677dafd699b54ddd90fb95e3340ddf34",
+      "run_name": "nvda-v2-cutoff_guard",
+      "status": "FINISHED",
+      "start_time_ms": 1796452470265,
+      "params": {
+        "family": "logreg",
+        "shrink": "0.5",
+        "logreg_C": "0.05",
+        "training_rows": "750",
+        "trained_through": "2017-12-12",
+        "holdout_rows": "120",
+        "trigger": "cutoff_guard"
+      },
+      "metrics": {
+        "wf_brier_logreg": 0.24539313511087904,
+        "wf_brier_hgb": 0.24808477429693968,
+        "wf_skill_logreg": 0.02806473764675088,
+        "wf_skill_hgb": 0.017403889138164597,
+        "holdout_brier": 0.24876009364296084,
+        "holdout_baseline_brier": 0.25304166666666666,
+        "holdout_accuracy": 0.55,
+        "holdout_balanced_accuracy": 0.5,
+        "gate_passed": 1.0
+      },
+      "tags": {
+        "model_version": "nvda-v2",
+        "model_sha256": "64e232e66733d0595d008307b91656bbe498aaf028c8832ea298694bb35b408c",
+        "data_sha256": "5d3761584e9d9fc7532b098855919cbf525598c55c85b8adc6db73fc33d817f5",
+        "dvc_md5": "None",
+        "data_path": "snapshot:mock-01/evt-0001",
+        "git_commit": "unknown",
+        "app_version": "dev",
+        "decision": "promoted"
+      },
+      "artifact_uri": "mlflow-artifacts:/1/677dafd699b54ddd90fb95e3340ddf34/artifacts"
+    },
+    {
+      "run_id": "4a803ca765524e5dbf796ce0877b9741",
+      "run_name": "nvda-v3-drift_alert",
+      "status": "FINISHED",
+      "start_time_ms": 1796452577142,
+      "params": {
+        "family": "logreg",
+        "shrink": "0.5",
+        "logreg_C": "0.05",
+        "training_rows": "750",
+        "trained_through": "2018-01-04",
+        "holdout_rows": "120",
+        "trigger": "drift_alert"
+      },
+      "metrics": {
+        "wf_brier_logreg": 0.2460405225996888,
+        "wf_brier_hgb": 0.24802769052847037,
+        "wf_skill_logreg": 0.025359068566977228,
+        "wf_skill_hgb": 0.01748729532996185,
+        "holdout_brier": 0.24736792317603545,
+        "holdout_baseline_brier": 0.2524050925925926,
+        "holdout_accuracy": 0.5583333333333333,
+        "holdout_balanced_accuracy": 0.5,
+        "holdout_incumbent_brier": 0.24558117585065406,
+        "gate_passed": 1.0
+      },
+      "tags": {
+        "model_version": "nvda-v3",
+        "model_sha256": "14e063b247964c839fc42130f7ecbc640f7523fe135e808a025404b258868e58",
+        "data_sha256": "c541f467e6f6e26914a60f3cc2fcde4c81a2f6c5cf156325ebb21d2d87a2f763",
+        "dvc_md5": "None",
+        "data_path": "snapshot:mock-01/evt-0016",
+        "git_commit": "unknown",
+        "app_version": "dev",
+        "decision": "promoted"
+      },
+      "artifact_uri": "mlflow-artifacts:/1/4a803ca765524e5dbf796ce0877b9741/artifacts"
+    },
+    {
+      "run_id": "a3c8642c8e43441db77cd51fbec85231",
+      "run_name": "nvda-v4-drift_alert",
+      "status": "FINISHED",
+      "start_time_ms": 1796452645941,
+      "params": {
+        "family": "logreg",
+        "shrink": "0.5",
+        "logreg_C": "0.05",
+        "training_rows": "750",
+        "trained_through": "2018-01-19",
+        "holdout_rows": "120",
+        "trigger": "drift_alert"
+      },
+      "metrics": {
+        "wf_brier_logreg": 0.2449318915635116,
+        "wf_brier_hgb": 0.24737271589090318,
+        "wf_skill_logreg": 0.02553023947606936,
+        "wf_skill_hgb": 0.015819337875583095,
+        "holdout_brier": 0.24656483609920546,
+        "holdout_baseline_brier": 0.25018287037037035,
+        "holdout_accuracy": 0.5666666666666667,
+        "holdout_balanced_accuracy": 0.5,
+        "holdout_incumbent_brier": 0.24424307948646418,
+        "gate_passed": 0.0
+      },
+      "tags": {
+        "model_version": "nvda-v4",
+        "model_sha256": "cf8a8a7cc8be40deb76855bf637eae23500c5d9cfe093dafa0372541e0bc22cc",
+        "data_sha256": "feb332663a11be3329fc255f2b0bb25c1aff3c3ba2ac4d378a372ff37c9dd579",
+        "dvc_md5": "None",
+        "data_path": "snapshot:mock-01/evt-0026",
+        "git_commit": "unknown",
+        "app_version": "dev",
+        "decision": "rejected"
+      },
+      "artifact_uri": "mlflow-artifacts:/1/a3c8642c8e43441db77cd51fbec85231/artifacts"
+    },
+    {
+      "run_id": "6531f757beb74cbfadb5372ebd6dd67d",
+      "run_name": "nvda-v5-drift_alert",
+      "status": "FINISHED",
+      "start_time_ms": 1796452716683,
+      "params": {
+        "family": "logreg",
+        "shrink": "0.5",
+        "logreg_C": "0.05",
+        "training_rows": "750",
+        "trained_through": "2018-02-02",
+        "holdout_rows": "120",
+        "trigger": "drift_alert"
+      },
+      "metrics": {
+        "wf_brier_logreg": 0.24573186960483492,
+        "wf_brier_hgb": 0.24711326148945817,
+        "wf_skill_logreg": 0.023193840182185288,
+        "wf_skill_hgb": 0.017702683889791238,
+        "holdout_brier": 0.24595697705601297,
+        "holdout_baseline_brier": 0.24903703703703706,
+        "holdout_accuracy": 0.575,
+        "holdout_balanced_accuracy": 0.5,
+        "holdout_incumbent_brier": 0.24367376925184,
+        "gate_passed": 0.0
+      },
+      "tags": {
+        "model_version": "nvda-v5",
+        "model_sha256": "b80dda700d40ac8ebc23034223fe8e24b8e97dc501834d2d0ae9d4525b12992e",
+        "data_sha256": "6497167614600f9136cf654e7515ba355238e3ab9b5ecf971b0ce444fceca97c",
+        "dvc_md5": "None",
+        "data_path": "snapshot:mock-01/evt-0036",
+        "git_commit": "unknown",
+        "app_version": "dev",
+        "decision": "rejected"
+      },
+      "artifact_uri": "mlflow-artifacts:/1/6531f757beb74cbfadb5372ebd6dd67d/artifacts"
+    }
+  ]
+}
