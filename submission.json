@@ -9,5 +9,6 @@
   "evidence_path": "evidence/",
   "prompt_log_path": null,
   "model_manifest_path": "evidence/model_manifest.json",
-  "ci_workflow_path": ".github/workflows/ci.yml"
+  "ci_workflow_path": ".github/workflows/ci.yml",
+  "hosted_url": "https://nvda-22i-0922.onrender.com"
 }

@@ -6,6 +6,8 @@
 
 Aimen Ahmad | 22I-0922 | MLOps and Production AI Engineering, Fall 2026 | Open lab
 
+**Live link:** https://nvda-22i-0922.onrender.com
+
 ## What this is
 
 A small service that guesses whether NVIDIA stock (NVDA) will close higher tomorrow than
@@ -49,7 +51,7 @@ Every step is written to a log file, so later anyone can see what happened and w
 | **Grafana** | Draws graphs | One dashboard with 16 panels: data quality, four kinds of drift, submissions, speed, model versions. |
 | **Alertmanager** | Sends alerts out | When a Prometheus rule fires, it posts a message to my Slack channel. |
 | **GitHub Actions** | Runs jobs on every push (CI) | Runs the tests, builds the Docker image, starts it and checks it answers. On `main` it also publishes the image. |
-| **pytest** | Testing | 52 tests: bad data, no future data leaking in, the prediction format, no duplicate submissions, and model promotion and rejection. |
+| **pytest** | Testing | 55 tests: bad data, no future data leaking in, the prediction format, no duplicate submissions, and model promotion and rejection. |
 | **Kubernetes** | Runs many copies of a container (bonus) | Manifests with health checks are in `k8s/`. See `k8s/README.md`. |
 
 ## Folder layout
@@ -64,6 +66,7 @@ nvda-22I-0922/
 ├── compose.yaml         the five services
 ├── compose.rehearsal.yaml   adds a fake instructor server for practice runs
 ├── Dockerfile           how the app image is built
+├── Dockerfile.render    the same app as one container, for the hosted version
 ├── dvc.yaml, dvc.lock   the DVC pipeline
 ├── .env.example         the settings you need (no real secrets)
 ├── .github/workflows/ci.yml   the CI job
@@ -82,8 +85,9 @@ nvda-22I-0922/
 │   ├── client.py        talks to the instructor's server
 │   ├── metrics.py       numbers for Prometheus
 │   ├── api.py           the endpoints
+│   ├── console.py       the web page for connecting to the market API
 │   └── mock.py, mock_server.py   the fake instructor server
-├── tests/               the 52 tests
+├── tests/               the 55 tests
 ├── monitoring/          Prometheus, Alertmanager, Grafana and MLflow setup
 ├── data/                DVC pointer files (the CSVs are not in Git)
 ├── dvc-storage/         where DVC keeps the real data
@@ -122,6 +126,31 @@ The first start trains the first model, so give it about 30 seconds.
 
 To stop: `docker compose down`. The data is kept in Docker volumes, so nothing is lost
 and it carries on from where it was next time.
+
+## Hosted version
+
+The app is hosted on Render at https://nvda-22i-0922.onrender.com so it stays available
+without my laptop.
+
+Open the link and you get a small page with:
+
+- **Connect to the market API**: paste the API base URL, the token and the session ID,
+  press Connect, and the service starts listening, predicting and submitting by itself.
+  The token is only used to call the API. It is not shown, logged or stored in a file.
+- **Status**: mode, agent state, last event, model version, drift, last receipt.
+- **Latest prediction** and links to every endpoint.
+
+What runs there: the whole app, so data checks, drift detection, training, retraining,
+the quality check and submissions all work on the hosted copy. What does not run there:
+Prometheus, Grafana, Alertmanager and MLflow. Render's free plan runs one container, so
+those four stay in the Docker Compose stack.
+
+Two things to know about the free plan: it forgets its files if the service restarts,
+and it would sleep when idle, so the app calls its own `/health` every 10 minutes to stay
+awake. It is built from `Dockerfile.render`.
+
+Only one copy should be connected to the market API at a time: either the hosted one
+through this page, or the Compose stack through `.env`.
 
 ## Settings
 
