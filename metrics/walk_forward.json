@@ -1,0 +1,41 @@
+{
+  "data": {
+    "path": "data/train_snapshot.csv",
+    "sha256": "a514b7dde39421f3c863a7c738ef1eaf81c6d95dbc4adbdab24ff6cad463aeae",
+    "valid_rows": 982,
+    "rejected_rows": 0,
+    "first_date": "2013-02-08",
+    "last_date": "2016-12-30"
+  },
+  "selected_family": "logreg",
+  "walk_forward": {
+    "logreg": {
+      "n": 250,
+      "brier": 0.24656,
+      "baseline_brier": 0.24676,
+      "skill": 0.00081,
+      "accuracy": 0.568,
+      "up_fraction": 0.588,
+      "balanced_accuracy": 0.50624
+    },
+    "hgb": {
+      "n": 250,
+      "brier": 0.2488,
+      "baseline_brier": 0.24676,
+      "skill": -0.00825,
+      "accuracy": 0.548,
+      "up_fraction": 0.588,
+      "balanced_accuracy": 0.48923
+    }
+  },
+  "holdout": {
+    "n": 120,
+    "brier": 0.24748,
+    "baseline_brier": 0.25291,
+    "skill": 0.02146,
+    "accuracy": 0.55833,
+    "up_fraction": 0.56667,
+    "balanced_accuracy": 0.49265
+  },
+  "gate": true
+}

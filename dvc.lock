@@ -1,0 +1,35 @@
+schema: '2.0'
+stages:
+  evaluate:
+    cmd: python scripts/evaluate.py data/train_snapshot.csv 
+      metrics/walk_forward.json
+    deps:
+    - path: data/train_snapshot.csv
+      hash: md5
+      md5: fd9555361fb0bf0aa65fb5508e3f1649
+      size: 43380
+    - path: scripts/evaluate.py
+      hash: md5
+      md5: 125b57f9b3eeec9aaa01152f3a0d2d76
+      size: 1730
+    - path: src/nvda/data.py
+      hash: md5
+      md5: ea77986aad2015435d72a2e58b1eead6
+      size: 5025
+    - path: src/nvda/features.py
+      hash: md5
+      md5: 152e6d7ff2b437cbdbc36d23c711b7fa
+      size: 1612
+    - path: src/nvda/model.py
+      hash: md5
+      md5: 9e2cc816a874b2e81261ee7d58a1b50d
+      size: 5257
+    - path: src/nvda/policy.py
+      hash: md5
+      md5: 90ab42a501ad24221baef9438d55bc04
+      size: 2122
+    outs:
+    - path: metrics/walk_forward.json
+      hash: md5
+      md5: 91b2ac161cf84d183c2f298352528efd
+      size: 929
