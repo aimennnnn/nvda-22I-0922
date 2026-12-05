@@ -152,6 +152,17 @@ Also demonstrated in tests (`tests/test_model.py`) and in manual runs: an initia
 a second model promoted, and a deliberately overfitted candidate (Brier 0.362 against a
 limit of 0.253) rejected while the old model kept serving.
 
+**Known limitation: the gate favours the serving model.** The candidate is scored on
+120 sessions it was not trained on. The serving model is scored on the same sessions, but
+it may have been trained on some of them, which gives it a small advantage. This was
+measured: retraining on exactly the same data (`--trigger manual-retrain`) gave a
+candidate Brier of 0.2447 against 0.2419 for the serving model, so the candidate was
+rejected by 0.0009. The effect is that a model is only replaced when the new one is
+clearly at least as good, which keeps the service stable. A stricter comparison would
+score both models only on sessions after the serving model's training cutoff, but during a
+replay there are too few of those (under 20) to compare reliably, so the conservative rule
+was kept and is recorded here.
+
 One more safety check: if the serving model was trained past the date of the current
 event, using it would be leakage. The agent then trains a model from visible data only
 (`cutoff_guard`) before predicting.
@@ -197,6 +208,7 @@ event, using it would be leakage. The agent then trains a model from visible dat
 | Model trained past the event date in the mock replay | Contract check in the mock returned 422 | Added the `cutoff_guard` retraining |
 | Retraining compared against a model that had seen the test rows | Reasoning about the guard case | The guard ignores the serving model in the gate |
 | First MLflow run was missing in Docker | MLflow UI showed only "Default" | App now waits for MLflow's health check; logging retries |
+| Retraining on identical data was rejected | `nvda.train --trigger manual-retrain` in Docker | Traced to the serving model having seen the gate sessions; documented as a known limitation in section 7 |
 | Mock replay history could mix price bases | Review of the history merge | Median price check and history reset |
 
 ## 12. AI assistance

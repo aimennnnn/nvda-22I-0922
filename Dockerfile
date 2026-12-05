@@ -1,6 +1,6 @@
 FROM python:3.13-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/src
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/src GIT_PYTHON_REFRESH=quiet
 WORKDIR /app
 
 # dependencies first, so this layer is cached when only the code changes

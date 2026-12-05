@@ -1,0 +1,116 @@
+{
+  "experiment": "nvda-direction",
+  "runs": [
+    {
+      "run_id": "7e286f65114a4759a8d17017c793e118",
+      "run_name": "nvda-v1-bootstrap",
+      "status": "FINISHED",
+      "start_time_ms": 1796453315863,
+      "params": {
+        "family": "logreg",
+        "shrink": "0.5",
+        "logreg_C": "0.05",
+        "training_rows": "750",
+        "trained_through": "2018-02-07",
+        "holdout_rows": "120",
+        "trigger": "bootstrap"
+      },
+      "metrics": {
+        "wf_brier_logreg": 0.24498221696539849,
+        "wf_brier_hgb": 0.24702561597993075,
+        "wf_skill_logreg": 0.0231016877913911,
+        "wf_skill_hgb": 0.01495336962694549,
+        "holdout_brier": 0.2447385651906218,
+        "holdout_baseline_brier": 0.24829861111111112,
+        "holdout_accuracy": 0.5833333333333334,
+        "holdout_balanced_accuracy": 0.5,
+        "gate_passed": 1.0
+      },
+      "tags": {
+        "model_version": "nvda-v1",
+        "model_sha256": "0096c5fa2f864b2fcc9491af8ddf833da9eb53771e8f6e1ea51cbba0075d7084",
+        "data_sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48",
+        "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
+        "data_path": "/data/nvda.csv",
+        "git_commit": "unknown",
+        "app_version": "dev",
+        "decision": "promoted"
+      },
+      "artifact_uri": "mlflow-artifacts:/1/7e286f65114a4759a8d17017c793e118/artifacts"
+    },
+    {
+      "run_id": "333d34d159d94622895c85046a868fc7",
+      "run_name": "nvda-v2-manual-retrain",
+      "status": "FINISHED",
+      "start_time_ms": 1796453846233,
+      "params": {
+        "family": "logreg",
+        "shrink": "0.5",
+        "logreg_C": "0.05",
+        "training_rows": "750",
+        "trained_through": "2018-02-07",
+        "holdout_rows": "120",
+        "trigger": "manual-retrain"
+      },
+      "metrics": {
+        "wf_brier_logreg": 0.24498221696539849,
+        "wf_brier_hgb": 0.24702561597993075,
+        "wf_skill_logreg": 0.0231016877913911,
+        "wf_skill_hgb": 0.01495336962694549,
+        "holdout_brier": 0.2447385651906218,
+        "holdout_baseline_brier": 0.24829861111111112,
+        "holdout_accuracy": 0.5833333333333334,
+        "holdout_balanced_accuracy": 0.5,
+        "holdout_incumbent_brier": 0.24186182109520532,
+        "gate_passed": 0.0
+      },
+      "tags": {
+        "model_version": "nvda-v2",
+        "model_sha256": "0096c5fa2f864b2fcc9491af8ddf833da9eb53771e8f6e1ea51cbba0075d7084",
+        "data_sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48",
+        "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
+        "data_path": "/data/nvda.csv",
+        "git_commit": "unknown",
+        "app_version": "dev",
+        "decision": "rejected"
+      },
+      "artifact_uri": "mlflow-artifacts:/1/333d34d159d94622895c85046a868fc7/artifacts"
+    },
+    {
+      "run_id": "c9e7d62057344f78bb65ef0f780100d6",
+      "run_name": "nvda-v3-demo-reject",
+      "status": "FINISHED",
+      "start_time_ms": 1796453870976,
+      "params": {
+        "family": "overfit_demo",
+        "shrink": "1.0",
+        "logreg_C": "0.05",
+        "training_rows": "750",
+        "trained_through": "2018-02-07",
+        "holdout_rows": "120",
+        "trigger": "demo-reject"
+      },
+      "metrics": {
+        "wf_brier_overfit_demo": 0.4155996866838993,
+        "wf_skill_overfit_demo": -0.6572575654879942,
+        "holdout_brier": 0.36202391795869854,
+        "holdout_baseline_brier": 0.24829861111111112,
+        "holdout_accuracy": 0.5583333333333333,
+        "holdout_balanced_accuracy": 0.5414285714285715,
+        "holdout_incumbent_brier": 0.24186182109520532,
+        "gate_passed": 0.0
+      },
+      "tags": {
+        "model_version": "nvda-v3",
+        "model_sha256": "873b7a25b9b3812b150905d864ece092d3407907b02c72bcc3c83cb9374c5d21",
+        "data_sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48",
+        "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
+        "data_path": "/data/nvda.csv",
+        "git_commit": "unknown",
+        "app_version": "dev",
+        "decision": "rejected"
+      },
+      "artifact_uri": "mlflow-artifacts:/1/c9e7d62057344f78bb65ef0f780100d6/artifacts"
+    }
+  ]
+}
