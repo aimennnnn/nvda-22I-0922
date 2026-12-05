@@ -52,7 +52,7 @@ Every step is written to a log file, so later anyone can see what happened and w
 | **Alertmanager** | Sends alerts out | When a Prometheus rule fires, it posts a message to my Slack channel. |
 | **GitHub Actions** | Runs jobs on every push (CI) | Runs the tests, builds the Docker image, starts it and checks it answers. On `main` it also publishes the image. |
 | **pytest** | Testing | 62 tests: bad data, no future data leaking in, the prediction format, no duplicate submissions, and model promotion and rejection. |
-| **Kubernetes** | Runs many copies of a container (bonus) | Manifests with health checks are in `k8s/`. See `k8s/README.md`. |
+| **Kubernetes** | Runs many copies of a container (bonus) | Deployed on Docker Desktop's cluster: 2 copies of the app with health checks. Files are in `k8s/`. |
 
 ## MLOps ideas used here, and how
 
@@ -88,20 +88,54 @@ Everything in this project runs from Docker images:
 lists them. The Kubernetes file (`k8s/nvda.yaml`) uses the app image that Compose builds
 locally (`nvda-22i-0922-app`).
 
-## Kubernetes (bonus)
+## Kubernetes (bonus, done)
 
-I also worked on running the app on Kubernetes. The file is `k8s/nvda.yaml` and it has:
+I ran the app on Kubernetes, using the cluster built into Docker Desktop (kubeadm, one
+node, Kubernetes v1.36.1). The file is `k8s/nvda.yaml` and it has:
 
-- a Namespace and a ConfigMap for the settings
+- a Namespace (`nvda`) and a ConfigMap for the settings
 - a Deployment with 2 copies of the app
 - startup, liveness and readiness health checks, so a broken copy is restarted and only
   ready copies get traffic
 - a NodePort Service on port 30800 to reach it
 
-I could not run it. Kubernetes inside Docker Desktop failed to start on my laptop (it
-timed out while starting, and it still failed after restarting Docker). So the manifests
-are written but not tested on a real cluster. The steps to run them are in
-`k8s/README.md`.
+What I saw after deploying it:
+
+| What | Result |
+|---|---|
+| Node `docker-desktop` | Ready |
+| Deployment `nvda-api` | Available, 2 of 2 pods |
+| Pods | both Running |
+| Service `nvda-api` | created, port 8000 |
+| ConfigMaps | `nvda-config` (settings) and `nvda-data` (the dataset) |
+
+Screenshots: `evidence/screenshots/kubernetes deployment and pods running.png` and
+`evidence/screenshots/kubernetes node service configmaps.png`.
+
+**The problem I had to fix first.** Kubernetes failed to start four times. The cause was
+that Docker on my laptop was using an older Linux setting called cgroup v1
+(`docker info` showed `Cgroup Version: 1`), and new Kubernetes versions refuse to start
+on it. The fix was two lines in `C:\Users\<me>\.wslconfig`:
+
+```
+[wsl2]
+kernelCommandLine = cgroup_no_v1=all
+```
+
+then `wsl --shutdown` and starting Docker Desktop again. After that the cluster started
+on the first try.
+
+The commands I used to deploy:
+
+```powershell
+kubectl create namespace nvda
+kubectl create configmap nvda-data --from-file=nvda.csv=data/nvda.csv -n nvda
+kubectl apply -f k8s/nvda.yaml
+kubectl rollout status deployment/nvda-api -n nvda
+kubectl get pods -n nvda -o wide
+```
+
+More detail (scaling, self-healing, why it runs in offline mode) is in `k8s/README.md`.
 
 ## Folder layout
 
@@ -380,6 +414,8 @@ Screenshots are in `evidence/screenshots/`:
 | `drift demo page live.png` | The app page during the drift demo: day 21, drift detected, model nvda-v5 |
 | `grafana drift demo live.png` | Grafana during the drift demo: drift detected, bad data rejected, model retrained to a new version |
 | `render deploy live.png` | The app deployed and live on Render |
+| `kubernetes deployment and pods running.png` | Kubernetes: the deployment available with 2 of 2 pods running |
+| `kubernetes node service configmaps.png` | Kubernetes: the node ready, the service and the config maps |
 | `hosted connect page test.png` | The hosted page after connecting it to the mock API |
 | `hosted test last prediction with drift.png` | The last prediction of the hosted test: day 38, model nvda-v3, drift detected |
 

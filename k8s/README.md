@@ -52,7 +52,9 @@ the CSV at start and serves the API. Replay mode must run as exactly one instanc
 because the agent submits predictions: several replicas would each submit for the same
 event. The graded replay therefore uses Docker Compose, as the brief requires.
 
-Status: these manifests were written and checked for valid YAML, but they were not run during the lab, because the Docker Desktop Kubernetes cluster failed to start on the lab machine. No Kubernetes evidence is claimed.
+Status: deployed on the Docker Desktop cluster (kubeadm, one node, Kubernetes v1.36.1). The deployment was Available with 2 of 2 pods Running, the node was Ready, and the service and both config maps were created. Screenshots are in `evidence/screenshots/` (the two files starting with `kubernetes`).
+
+The cluster failed to start at first because Docker was on cgroup v1, which new Kubernetes versions refuse. Adding `kernelCommandLine = cgroup_no_v1=all` under `[wsl2]` in `.wslconfig`, then `wsl --shutdown`, fixed it.
 
 ## Remove
 
