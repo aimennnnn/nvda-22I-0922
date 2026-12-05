@@ -73,6 +73,21 @@ Every step is written to a log file, so later anyone can see what happened and w
 | **Deployment** | The app is hosted on Render (cloud), kept awake by cron-job.org and UptimeRobot. |
 | **Reproducibility** | Fixed library versions, data hashes, and a manifest saying which model is serving and what it was trained on. |
 
+## Docker images used
+
+Everything in this project runs from Docker images:
+
+| Image | Where it comes from | What it runs |
+|---|---|---|
+| `ghcr.io/aimennnnn/nvda-22i-0922` | Built from `Dockerfile` (base `python:3.13-slim`). GitHub Actions builds and publishes it on every push to `main`. | The app |
+| MLflow image | Built from `monitoring/mlflow/Dockerfile` | Experiment tracking |
+| Prometheus, Alertmanager, Grafana | The official images | Monitoring, alerts, dashboard |
+| Hosted app image | Built by Render from `Dockerfile.render` | The live website |
+
+`docker compose ps` shows the five containers running from these images, and `docker images`
+lists them. The Kubernetes file (`k8s/nvda.yaml`) uses the app image that Compose builds
+locally (`nvda-22i-0922-app`).
+
 ## Folder layout
 
 ```
