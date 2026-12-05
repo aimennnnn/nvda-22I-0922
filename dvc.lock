@@ -6,8 +6,8 @@ stages:
     deps:
     - path: data/train_snapshot.csv
       hash: md5
-      md5: fd9555361fb0bf0aa65fb5508e3f1649
-      size: 43380
+      md5: 17eca3c1eff911c0870caa6cc8b5cf2d
+      size: 56675
     - path: scripts/evaluate.py
       hash: md5
       md5: 125b57f9b3eeec9aaa01152f3a0d2d76
@@ -31,5 +31,5 @@ stages:
     outs:
     - path: metrics/walk_forward.json
       hash: md5
-      md5: 91b2ac161cf84d183c2f298352528efd
-      size: 929
+      md5: 6031ae3c073a82097f113586933f9401
+      size: 920

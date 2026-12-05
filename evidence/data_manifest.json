@@ -14,12 +14,36 @@
     {
       "path": "data/train_snapshot.csv",
       "version": "v1",
-      "note": "Initial training snapshot: sessions up to 2016-12-30; later sessions held out",
+      "note": "Initial training snapshot: sessions up to 2016-12-30 (later sessions held out)",
       "rows": 982,
       "first_date": "2013-02-08",
       "last_date": "2016-12-30",
       "sha256": "a514b7dde39421f3c863a7c738ef1eaf81c6d95dbc4adbdab24ff6cad463aeae",
-      "dvc_md5": "fd9555361fb0bf0aa65fb5508e3f1649"
+      "dvc_md5": "fd9555361fb0bf0aa65fb5508e3f1649",
+      "status": "superseded by v2; restore with: git checkout <commit of v1> -- data/train_snapshot.csv.dvc && dvc checkout"
+    },
+    {
+      "path": "data/train_snapshot.csv",
+      "version": "v2",
+      "note": "Changed snapshot: 277 newer sessions added (all development data)",
+      "rows": 1259,
+      "first_date": "2013-02-08",
+      "last_date": "2018-02-07",
+      "sha256": "6d80d60da89c5d042727e55f9c286f7eb7ecac67076076d84a96fb9bd51b849f",
+      "dvc_md5": "17eca3c1eff911c0870caa6cc8b5cf2d",
+      "status": "current"
     }
-  ]
+  ],
+  "evaluation_by_version": {
+    "v1": {
+      "holdout_brier": 0.24748,
+      "holdout_baseline_brier": 0.25291,
+      "selected_family": "logreg"
+    },
+    "v2": {
+      "holdout_brier": 0.24474,
+      "holdout_baseline_brier": 0.2483,
+      "selected_family": "logreg"
+    }
+  }
 }
