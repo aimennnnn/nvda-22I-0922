@@ -76,8 +76,7 @@ All settings come from `.env`. No secrets in Git.
 
 ## 6. AI usage
 
-AI assistance (Claude) is used for planning and coding. Every prompt is logged in
-`prompts.jsonl` with what was accepted or changed and how it was verified.
+AI assistance (Claude) was used for planning and development.
 
 ## Plan changes
 
