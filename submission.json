@@ -1,0 +1,13 @@
+{
+  "roll_no": "22I-0922",
+  "repo_url": "https://github.com/aimennnnn/nvda-22I-0922",
+  "plan_path": "PLAN.md",
+  "challenge_path": "challenge.md",
+  "compose_path": "compose.yaml",
+  "test_command": "docker compose exec app python -m pytest -q -p no:cacheprovider",
+  "train_command": "docker compose exec app python -m nvda.train",
+  "evidence_path": "evidence/",
+  "prompt_log_path": null,
+  "model_manifest_path": "evidence/model_manifest.json",
+  "ci_workflow_path": ".github/workflows/ci.yml"
+}

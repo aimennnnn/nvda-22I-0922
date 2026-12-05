@@ -80,4 +80,14 @@ AI assistance (Claude) was used for planning and development.
 
 ## Plan changes
 
-(none yet)
+| When | Change | Why |
+|---|---|---|
+| After data stage | Training snapshot v1 stops at 2016-12-30; 2017 to 2018 held out | Gives an untouched period to test the model on |
+| After model stage | Probabilities are pulled halfway to the long-run UP rate | Unshrunk models were worse than the baseline in walk-forward tests |
+| After drift stage | Drift uses the KS statistic with fixed thresholds instead of PSI | PSI is too noisy on a 15-session window; thresholds were calibrated on the data |
+| After agent stage | Added a guard that retrains if the model was trained past the event date | Found when the mock replay rejected such a prediction |
+| After monitoring stage | Added label shift and prediction shift panels (display only) | More drift types visible without adding noisy retrain triggers |
+| After first Docker run | App waits for MLflow to be healthy; logging retries | First training run was not recorded because MLflow was still starting |
+| CI stage | CI, DVC pipeline and rehearsal delivered through a feature branch and pull request | Same workflow as Assignment 1 |
+| Added | `dvc.yaml` evaluation stage with metrics per data version | Shows the effect of snapshot v1 vs v2 with `dvc metrics` |
+| Dropped | Makefile | Plain `docker compose exec` commands are documented instead and work on Windows |

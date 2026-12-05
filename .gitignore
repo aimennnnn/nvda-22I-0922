@@ -11,3 +11,6 @@ mlartifacts/
 /evidence/runtime/
 .dvc/cache/
 .dvc/tmp/
+
+# scratch folder from a partial evidence export
+evidence/_to_delete_partial/
