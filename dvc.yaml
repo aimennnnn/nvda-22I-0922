@@ -1,0 +1,14 @@
+# DVC pipeline. `dvc repro` re-runs the stage only when the data or the code changed.
+stages:
+  evaluate:
+    cmd: python scripts/evaluate.py data/train_snapshot.csv metrics/walk_forward.json
+    deps:
+      - data/train_snapshot.csv
+      - scripts/evaluate.py
+      - src/nvda/data.py
+      - src/nvda/features.py
+      - src/nvda/model.py
+      - src/nvda/policy.py
+    metrics:
+      - metrics/walk_forward.json:
+          cache: false

@@ -11,15 +11,19 @@ from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 
 from .data import load_csv_bars
-from .mock import MockMarket
+from .mock import MockMarket, apply_shift
 
 EVENT_SECONDS = float(os.getenv("MOCK_EVENT_SECONDS", "8"))
+WARMUP = int(os.getenv("MOCK_WARMUP_ROWS", "1220"))
+_bars = load_csv_bars(os.getenv("DATASET_PATH", "data/nvda.csv"))
+SHIFT_AT = int(os.getenv("MOCK_SHIFT_AT", "0"))               # event number where drift starts
+if SHIFT_AT > 0:
+    _bars = apply_shift(_bars, WARMUP + SHIFT_AT - 1, float(os.getenv("MOCK_SHIFT_FACTOR", "3")))
 market = MockMarket(
-    load_csv_bars(os.getenv("DATASET_PATH", "data/nvda.csv")),
-    warmup=int(os.getenv("MOCK_WARMUP_ROWS", "1150")),
+    _bars, warmup=WARMUP,
     session_id=os.getenv("SESSION_ID", "mock-01"), token=os.getenv("MARKET_API_TOKEN", "mock-token"),
     roll_no=os.getenv("ROLL_NO", "22I-0000"), window_seconds=EVENT_SECONDS * 0.8, poll_seconds=2)
-for item in filter(None, os.getenv("MOCK_FAULTS", "5:null_close,9:duplicate_date").split(",")):
+for item in filter(None, os.getenv("MOCK_FAULTS", "").split(",")):
     number, kind = item.split(":")
     market.faults[int(number)] = kind
 app = FastAPI(title="Mock instructor API")

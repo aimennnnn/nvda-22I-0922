@@ -12,6 +12,8 @@ SUBMISSION_FAILURES = Counter("nvda_submission_failures", "Failed submission att
 # extra metrics for the dashboard
 DRIFT_STATISTIC = Gauge("nvda_drift_statistic", "KS statistic per monitored series", ["feature"])
 DRIFT_THRESHOLD = Gauge("nvda_drift_threshold", "Frozen KS threshold per series", ["feature"])
+LABEL_UP_FRACTION = Gauge("nvda_label_up_fraction", "Share of UP days (label shift view)", ["window"])
+PREDICTION_MEAN = Gauge("nvda_prediction_mean", "Mean probability_up (prediction shift view)", ["window"])
 PERF_DRIFT = Gauge("nvda_performance_drift_detected", "1 while performance drift is detected")
 ROLLING_BRIER = Gauge("nvda_rolling_brier", "Mean Brier of recent matured forecasts", ["source"])
 MATURED = Counter("nvda_matured_labels", "Forecasts whose outcome became known", ["result"])
@@ -34,6 +36,9 @@ def init_metrics() -> None:
         RETRAINS.labels(o).inc(0)
     for s in ("model", "baseline"):
         ROLLING_BRIER.labels(s).set(0)
+    for w in ("recent", "training"):
+        LABEL_UP_FRACTION.labels(w).set(0)
+        PREDICTION_MEAN.labels(w).set(0)
     for r in ("correct", "wrong"):
         MATURED.labels(r).inc(0)
     for d in ("PREDICTED", "ABSTAINED"):

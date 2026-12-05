@@ -1,0 +1,35 @@
+# Local replay rehearsal against a mock of the instructor API (never used in the real replay).
+# It runs as a SEPARATE project, so it gets its own volumes and cannot touch real replay state.
+#
+#   docker compose down
+#   docker compose -p nvda-rehearsal -f compose.yaml -f compose.rehearsal.yaml up --build -d
+#
+# The mock releases 38 events: bad data at events 3 and 7, a market shift from event 5.
+services:
+  app:
+    environment:
+      DATA_MODE: replay
+      MARKET_API_URL: http://mock:9000
+      MARKET_API_TOKEN: mock-token
+      SESSION_ID: mock-01
+    depends_on:
+      - mock
+
+  mock:
+    build: .
+    command: ["uvicorn", "nvda.mock_server:app", "--host", "0.0.0.0", "--port", "9000"]
+    environment:
+      DATASET_PATH: /data/nvda.csv
+      ROLL_NO: ${ROLL_NO:-22I-0922}
+      SESSION_ID: mock-01
+      MARKET_API_TOKEN: mock-token
+      MOCK_WARMUP_ROWS: "1220"
+      MOCK_EVENT_SECONDS: "7"
+      MOCK_START_DELAY: "45"
+      MOCK_FAULTS: "3:null_close,7:duplicate_date"
+      MOCK_SHIFT_AT: "5"
+      MOCK_SHIFT_FACTOR: "3"
+    volumes:
+      - ./data:/data:ro
+    ports:
+      - "9000:9000"

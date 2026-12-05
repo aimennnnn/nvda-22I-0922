@@ -218,12 +218,35 @@ class Agent:
             m.DRIFT_STATISTIC.labels(name).set(value)
         m.DRIFT_DETECTED.set(1 if drifting else 0)
         m.PERF_DRIFT.set(1 if perf_drift["detected"] else 0)
+        # two more drift views, shown on the dashboard and saved with the check (display only:
+        # they do not trigger retraining, the frozen policy above does)
+        labels = build_labels(frame).dropna() if len(frame) else pd.Series(dtype=float)
+        base_rate = getattr(self.model, "base_rate", None)
+        recent_probs = [self.forecasts[d]["probability_up"] for d in sorted(self.forecasts)
+                        if self.forecasts[d].get("status") == "PREDICTED"][-policy.PERF_WINDOW:]
+        label_shift = {"recent_up_fraction": round(float(labels.iloc[-policy.PERF_WINDOW:].mean()), 4)
+                       if len(labels) else None, "training_up_fraction":
+                       round(base_rate, 4) if base_rate is not None else None,
+                       "window": policy.PERF_WINDOW}
+        prediction_shift = {"recent_mean_probability": round(float(np.mean(recent_probs)), 4)
+                            if recent_probs else None, "training_up_fraction":
+                            label_shift["training_up_fraction"], "predictions": len(recent_probs)}
+        for window, value in (("recent", label_shift["recent_up_fraction"]),
+                              ("training", label_shift["training_up_fraction"])):
+            if value is not None:
+                m.LABEL_UP_FRACTION.labels(window).set(value)
+        if recent_probs:
+            m.PREDICTION_MEAN.labels("recent").set(prediction_shift["recent_mean_probability"])
+        if base_rate is not None:
+            m.PREDICTION_MEAN.labels("training").set(base_rate)
         worst = max(data_drift.get("statistics", {"-": 0.0}).items(), key=lambda kv: kv[1])
         drift_evidence = self.trace(
             "DRIFT_CHECK", "DETECTED" if drifting else data_drift["status"],
             {"statistic": worst[1], "threshold": policy.DRIFT_THRESHOLDS.get(worst[0]),
              "feature": worst[0], "window": policy.DRIFT_WINDOW, "method": "two-sample KS",
-             "data_drift": data_drift, "performance_drift": perf_drift}, event_id, session_id)
+             "data_drift": data_drift, "performance_drift": perf_drift,
+             "label_shift": label_shift, "prediction_shift": prediction_shift},
+            event_id, session_id)
         self._save_status(drift_detected=drifting)
 
         decision = {"drift_detected": drifting, "drift_evidence_id": drift_evidence,
@@ -331,6 +354,8 @@ class Agent:
 
         started = time.perf_counter()
         self._save_status(state="PROCESSING", last_event_id=event_id)
+        if self.registry.pointer().get("version") != self.model_version():
+            self.reload_model()                           # e.g. after a manual `make train`
         reply = self.client.get_bars(self.s.bars_limit)
         body = reply.body
         if reply.status != 200 or body.get("event_id") != event_id or \

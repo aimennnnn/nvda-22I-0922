@@ -90,7 +90,9 @@ def run_training(frame: pd.DataFrame, registry: Registry, *, trigger: str,
                  "gate_passed": 1.0 if gate["passed"] else 0.0},
         tags={"model_version": version, "model_sha256": manifest["model_sha256"],
               "data_sha256": data_version.get("sha256"), "dvc_md5": data_version.get("dvc_md5"),
-              "data_path": data_version.get("path"), "decision":
+              "data_path": data_version.get("path"),
+              "git_commit": os.getenv("GIT_COMMIT", "unknown"),
+              "app_version": os.getenv("APP_VERSION", "dev"), "decision":
               "promoted" if gate["passed"] else "rejected"},
         artifacts=[manifest["model_path"], str(Path(manifest["model_path"]).with_name("manifest.json"))],
     )
@@ -122,7 +124,14 @@ def main() -> None:
     args = ap.parse_args()
     s = load_settings()
     path = args.data or s.dataset_path
-    checked = validate_bars(load_csv_bars(path))
+    history = Path(s.state_dir) / "history.json"
+    if s.data_mode == "replay" and not args.data and history.exists():
+        # during replay, train on the data visible so far (kept by the agent), not the CSV
+        rows = json.loads(history.read_text(encoding="utf-8"))
+        path = str(history)
+        checked = validate_bars([rows[d] for d in sorted(rows)])
+    else:
+        checked = validate_bars(load_csv_bars(path))
     if checked.issues:
         log.warning("rejected %d bad rows: %s", len(checked.issues), checked.issues[:5])
     result = run_training(

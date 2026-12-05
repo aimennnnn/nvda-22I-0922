@@ -14,6 +14,25 @@ def _utc(ts: float) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts))
 
 
+def apply_shift(bars: list, start: int, factor: float) -> list:
+    """Simulate a regime change from row `start`: returns, range and volume grow by `factor`.
+    The result is still valid OHLCV, so this is drift, not bad data."""
+    out = copy.deepcopy(bars)
+    prev = out[start - 1]["close"]
+    for i in range(start, len(out)):
+        ret = (bars[i]["close"] / bars[i - 1]["close"] - 1) * factor
+        close = max(prev * (1 + ret), 0.01)
+        k = close / bars[i]["close"]
+        open_ = bars[i]["open"] * k
+        mid = (bars[i]["high"] + bars[i]["low"]) / 2 * k
+        half = (bars[i]["high"] - bars[i]["low"]) / 2 * k * factor
+        out[i].update(open=open_, close=close, high=max(mid + half, open_, close),
+                      low=max(min(mid - half, open_, close), 0.01),
+                      volume=int(bars[i]["volume"] * factor))
+        prev = close
+    return out
+
+
 class MockMarket:
     def __init__(self, bars: list, warmup: int, session_id="mock-01", token="mock-token",
                  roll_no="22I-0000", window_seconds=90, poll_seconds=1):
