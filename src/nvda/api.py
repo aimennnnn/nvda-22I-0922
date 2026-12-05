@@ -17,6 +17,15 @@ APP_VERSION = os.getenv("APP_VERSION", "dev")
 GIT_COMMIT = os.getenv("GIT_COMMIT", "unknown")
 
 
+def keep_awake(public_url: str, stop) -> None:
+    import requests
+    while not stop.wait(600):
+        try:
+            requests.get(public_url.rstrip("/") + "/health", timeout=10)
+        except requests.RequestException:
+            pass
+
+
 def create_app(agent: Agent | None = None, start_agent: bool = True) -> FastAPI:
     state = {"agent": agent}
 
@@ -30,6 +39,10 @@ def create_app(agent: Agent | None = None, start_agent: bool = True) -> FastAPI:
             state["agent"] = Agent(settings, client=client)
         if start_agent:
             threading.Thread(target=state["agent"].run_forever, name="agent", daemon=True).start()
+        public_url = os.getenv("KEEP_AWAKE_URL") or os.getenv("RENDER_EXTERNAL_URL")
+        if public_url:
+            threading.Thread(target=keep_awake, args=(public_url, state["agent"].stop_flag),
+                             name="keep-awake", daemon=True).start()
         yield
         state["agent"].stop_flag.set()
 

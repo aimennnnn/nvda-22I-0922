@@ -52,7 +52,7 @@ the CSV at start and serves the API. Replay mode must run as exactly one instanc
 because the agent submits predictions: several replicas would each submit for the same
 event. The graded replay therefore uses Docker Compose, as the brief requires.
 
-Output captured from a real run is in `evidence/kubernetes/`.
+Status: these manifests were written and checked for valid YAML, but they were not run during the lab, because the Docker Desktop Kubernetes cluster failed to start on the lab machine. No Kubernetes evidence is claimed.
 
 ## Remove
 
