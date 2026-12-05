@@ -88,6 +88,21 @@ Everything in this project runs from Docker images:
 lists them. The Kubernetes file (`k8s/nvda.yaml`) uses the app image that Compose builds
 locally (`nvda-22i-0922-app`).
 
+## Kubernetes (bonus)
+
+I also worked on running the app on Kubernetes. The file is `k8s/nvda.yaml` and it has:
+
+- a Namespace and a ConfigMap for the settings
+- a Deployment with 2 copies of the app
+- startup, liveness and readiness health checks, so a broken copy is restarted and only
+  ready copies get traffic
+- a NodePort Service on port 30800 to reach it
+
+I could not run it. Kubernetes inside Docker Desktop failed to start on my laptop (it
+timed out while starting, and it still failed after restarting Docker). So the manifests
+are written but not tested on a real cluster. The steps to run them are in
+`k8s/README.md`.
+
 ## Folder layout
 
 ```
