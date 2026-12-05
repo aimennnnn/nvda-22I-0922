@@ -11,6 +11,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from .agent import Agent
 from .client import MarketClient
 from .config import load_settings
+from .console import register_console
 from .logging_config import configure_logging
 
 APP_VERSION = os.getenv("APP_VERSION", "dev")
@@ -101,6 +102,7 @@ def create_app(agent: Agent | None = None, start_agent: bool = True) -> FastAPI:
                 "starts_at": alert.get("startsAt"), "ends_at": alert.get("endsAt")})
         return {"ok": True}
 
+    register_console(app, state)
     return app
 
 
