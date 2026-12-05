@@ -54,6 +54,25 @@ Every step is written to a log file, so later anyone can see what happened and w
 | **pytest** | Testing | 62 tests: bad data, no future data leaking in, the prediction format, no duplicate submissions, and model promotion and rejection. |
 | **Kubernetes** | Runs many copies of a container (bonus) | Manifests with health checks are in `k8s/`. See `k8s/README.md`. |
 
+## MLOps ideas used here, and how
+
+| MLOps idea | How I did it in this project |
+|---|---|
+| **Version control** | Git and GitHub. Each stage is its own commit, and one stage went through a branch and a pull request. |
+| **Data versioning** | DVC. Two versions of the training data (v1 and v2), with hashes, and `dvc pull` to get them back. |
+| **Data validation** | Every day of data is checked before use. Broken rows are rejected and the app skips that day instead of guessing. |
+| **Experiment tracking** | MLflow. Every training run is logged with its settings, scores, data version and Git commit. |
+| **Model registry and promotion** | Each trained model gets a version. A quality check decides if it is deployed or rejected, and the old one can be rolled back. |
+| **Drift detection** | A KS test compares recent days with older days on three features. The app also checks if the model is scoring worse than a simple baseline. |
+| **Continuous training** | When drift is found, the app retrains by itself in the background, keeps predicting meanwhile, and only swaps the model if the new one is good enough. |
+| **Testing** | 62 pytest tests, including checks that no future data leaks into training. |
+| **CI/CD** | GitHub Actions runs the tests, builds the Docker image and publishes it on every push. |
+| **Containers** | Docker and Docker Compose run the app, MLflow, Prometheus, Alertmanager and Grafana together. |
+| **Monitoring** | Prometheus collects numbers from the app and Grafana shows them on a dashboard with 16 panels. |
+| **Alerting** | Alertmanager sends alerts to Slack. The hosted page also has its own live alerts list. |
+| **Deployment** | The app is hosted on Render (cloud), kept awake by cron-job.org and UptimeRobot. |
+| **Reproducibility** | Fixed library versions, data hashes, and a manifest saying which model is serving and what it was trained on. |
+
 ## Folder layout
 
 ```
@@ -161,8 +180,14 @@ above). If `DIRECT_SLACK_WEBHOOK_URL` is set in Render, it also sends each alert
 
 Two things to know about the free plan: it forgets its files if the service restarts,
 and it would sleep when idle, so the app calls its own `/health` every 10 minutes to stay
-awake. As a backup, cron-job.org and UptimeRobot also call `/health` every 5 minutes.
-It is built from `Dockerfile.render`.
+awake. It is built from `Dockerfile.render`.
+
+How I keep the website online on the cloud:
+
+- **Render** hosts the app.
+- **cron-job.org** calls `/health` every 5 minutes, so Render never puts it to sleep.
+- **UptimeRobot** also checks `/health` every 5 minutes and emails me if the site goes down.
+- The app also pings itself every 10 minutes as a third layer.
 
 Only one copy should be connected to the market API at a time: either the hosted one
 through this page, or the Compose stack through `.env`.
@@ -322,8 +347,11 @@ Screenshots are in `evidence/screenshots/`:
 | `slack alerts app down and rejected.png` | More Slack alerts: rejected model, and the app going down and coming back |
 | `mlflow three runs.png` | The three training runs in MLflow (one accepted, two rejected) |
 | `grafana dashboard idle.png` | The Grafana dashboard with no drift, for comparison |
+| `drift demo page live.png` | The app page during the drift demo: day 21, drift detected, model nvda-v5 |
+| `grafana drift demo live.png` | Grafana during the drift demo: drift detected, bad data rejected, model retrained to a new version |
 | `render deploy live.png` | The app deployed and live on Render |
 | `hosted connect page test.png` | The hosted page after connecting it to the mock API |
+| `hosted test last prediction with drift.png` | The last prediction of the hosted test: day 38, model nvda-v3, drift detected |
 
 ## Evidence
 
