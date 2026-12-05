@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*.*.*"]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: write          # lets the workflow publish the image to GHCR
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt dvc
+
+      - name: Restore data from DVC (proves the data version is retrievable)
+        run: |
+          dvc pull
+          sha256sum data/nvda.csv data/train_snapshot.csv
+
+      - name: Run the DVC pipeline (skips stages whose inputs did not change)
+        run: |
+          dvc repro
+          dvc metrics show
+
+      - name: Run tests
+        run: python -m pytest -q
+
+      - name: Train on the DVC data and run the quality gate
+        env:
+          ROLL_NO: "22I-0922"
+          MODEL_DIR: /tmp/models
+          PYTHONPATH: src
+        run: python -m nvda.train --data data/nvda.csv --trigger ci
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out image name and version
+        id: meta
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$(cat VERSION)-${SHORT_SHA}"
+          fi
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Build image
+        run: |
+          docker build \
+            --build-arg APP_VERSION=${{ steps.meta.outputs.version }} \
+            --build-arg GIT_COMMIT=${{ steps.meta.outputs.short_sha }} \
+            -t ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }} \
+            -t ${{ steps.meta.outputs.image }}:latest .
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Smoke test the built image (offline mode)
+        run: |
+          pip install dvc && dvc pull data/nvda.csv
+          docker run -d --name app -p 8000:8000 -v "$PWD/data:/data:ro" \
+            -e ROLL_NO=22I-0922 -e DATA_MODE=offline -e DATASET_PATH=/data/nvda.csv \
+            -e EVIDENCE_PATH=/evidence -e MODEL_DIR=/models -e STATE_DIR=/state \
+            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:8000/ready && break
+            sleep 2
+          done
+          curl -fs http://localhost:8000/health
+          curl -fs http://localhost:8000/ready
+          curl -fs http://localhost:8000/prediction/latest
+          curl -fs http://localhost:8000/metrics | grep nvda_predictions_total
+          docker exec app python -m pytest -q -p no:cacheprovider
+          docker logs --tail 20 app
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}     # created by GitHub for each run; not stored in the repo
+
+      - name: Publish versioned image
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        run: |
+          docker push ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
+          docker push ${{ steps.meta.outputs.image }}:latest
