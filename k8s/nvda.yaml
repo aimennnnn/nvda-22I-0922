@@ -1,0 +1,112 @@
+# NVDA API on Kubernetes (bonus). Apply with:  kubectl apply -f k8s/nvda.yaml
+# The CSV comes from a ConfigMap created separately (see k8s/README.md).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nvda
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nvda-config
+  namespace: nvda
+data:
+  ROLL_NO: "22I-0922"
+  DATA_MODE: "offline"
+  DATASET_PATH: "/data/nvda.csv"
+  EVIDENCE_PATH: "/evidence"
+  MODEL_DIR: "/models"
+  STATE_DIR: "/state"
+  POLL_SECONDS: "5"
+  BARS_LIMIT: "750"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nvda-api
+  namespace: nvda
+  labels:
+    app: nvda-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: nvda-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: nvda-api
+    spec:
+      containers:
+        - name: app
+          image: nvda-22i-0922-app:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: nvda-config
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 3
+            failureThreshold: 20
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8000
+            periodSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              readOnly: true
+            - name: models
+              mountPath: /models
+            - name: state
+              mountPath: /state
+            - name: evidence
+              mountPath: /evidence
+      volumes:
+        - name: data
+          configMap:
+            name: nvda-data
+        - name: models
+          emptyDir: {}
+        - name: state
+          emptyDir: {}
+        - name: evidence
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nvda-api
+  namespace: nvda
+spec:
+  type: NodePort
+  selector:
+    app: nvda-api
+  ports:
+    - port: 8000
+      targetPort: 8000
+      nodePort: 30800

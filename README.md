@@ -1,249 +1,253 @@
 # NVDA Market Intelligence
 
-Roll no: 22I-0922 | MLOps and Production AI Engineering, Fall 2026 | Individual open lab
+[![CI](https://github.com/aimennnnn/nvda-22I-0922/actions/workflows/ci.yml/badge.svg)](https://github.com/aimennnnn/nvda-22I-0922/actions/workflows/ci.yml)
+![python](https://img.shields.io/badge/python-3.13-blue)
+![docker](https://img.shields.io/badge/docker-compose-2496ED)
 
-A service that runs by itself. After each completed NVDA trading session it estimates the
-probability that the next session closes higher, submits that prediction to the instructor
-API, watches its own data quality and drift, and retrains itself when drift is detected.
+Aimen Ahmad | 22I-0922 | MLOps and Production AI Engineering, Fall 2026 | Open lab
 
-This is a simulated research service. It does not place trades and is not investment advice.
+## What this is
 
-## Architecture
+A small service that guesses whether NVIDIA stock (NVDA) will close higher tomorrow than
+it did today. It gives a direction (UP or DOWN) and a probability.
+
+The point of the lab is not the guess itself. It is everything around it: the service has
+to run on its own, check the data it gets, notice when the market starts behaving
+differently, retrain itself, and tell me on Slack when something is off. Nobody runs a
+notebook by hand.
+
+This is a class project. It does not trade and it is not investment advice.
+
+## How it works, in plain words
+
+Every time a new trading day arrives, the service does this:
+
+1. **Gets the new data** from the instructor's server.
+2. **Checks it.** If a row is broken (missing close, negative volume, high lower than low),
+   it throws that row out. It never makes up a value.
+3. **Checks for drift.** Drift means the recent data looks different from what the model
+   learned on.
+4. **Predicts**, or says "I can't" (abstains) if today's row is broken.
+5. **Sends the prediction** and saves the receipt.
+6. **If drift showed up**, it trains a new model in the background. The new model only
+   replaces the old one if it scores at least as well. Otherwise the old one stays.
+
+Every step is written to a log file, so later anyone can see what happened and why.
+
+## The tools and what I used each one for
+
+| Tool | What it is | What it does in this project |
+|---|---|---|
+| **Git and GitHub** | Version control for code | Every stage is its own commit. One stage went through a branch and a pull request. |
+| **DVC** | Version control for data | The CSV files are too big and change over time, so Git only keeps a small pointer file and DVC keeps the real data. I have two versions of the training data (v1 and v2). `dvc pull` brings the data back after cloning. |
+| **scikit-learn** | Machine learning library | The model is a logistic regression. I also tried gradient boosting and it scored a bit worse. |
+| **MLflow** | A logbook for training runs | Each training is saved with its settings, scores, the model file and which data it used. |
+| **FastAPI** | Python web framework | Gives the five required endpoints, like `/health` and `/metrics`. |
+| **Docker** | Packs an app and everything it needs into one image | The app runs the same on my laptop, on GitHub and anywhere else. |
+| **Docker Compose** | Starts several containers together | One command starts all five services. |
+| **Prometheus** | Collects numbers over time | Reads `/metrics` from the app every 5 seconds and checks the alert rules. |
+| **Grafana** | Draws graphs | One dashboard with 16 panels: data quality, four kinds of drift, submissions, speed, model versions. |
+| **Alertmanager** | Sends alerts out | When a Prometheus rule fires, it posts a message to my Slack channel. |
+| **GitHub Actions** | Runs jobs on every push (CI) | Runs the tests, builds the Docker image, starts it and checks it answers. On `main` it also publishes the image. |
+| **pytest** | Testing | 52 tests: bad data, no future data leaking in, the prediction format, no duplicate submissions, and model promotion and rejection. |
+| **Kubernetes** | Runs many copies of a container (bonus) | Manifests with health checks are in `k8s/`. See `k8s/README.md`. |
+
+## Folder layout
 
 ```
-                 instructor API (replay only)
-                        ^   |
-        predictions,    |   |  session, bars
-        agent events    |   v
-+---------------------------------------------+        +------------+
-| app (port 8000)                             | -----> | mlflow     |  training runs,
-|  FastAPI: /health /ready /prediction/latest |        | (5000)     |  params, metrics,
-|           /metrics /agent/status            |        +------------+  model artifacts
-|  agent loop: FETCH -> VALIDATE -> DRIFT     |
-|              -> PREDICT/ABSTAIN -> SUBMIT   |        +------------+     +--------------+
-|              -> (RETRAIN -> GATE ->         | <----- | prometheus | --> | alertmanager | --> Slack
-|                  PROMOTE or REJECT)         | scrape | (9090)     |     | (9093)       |
-+---------------------------------------------+        +------------+     +--------------+
-   volumes: evidence, models, state                          ^
-                                                             |
-                                                       +------------+
-                                                       | grafana    |
-                                                       | (3000)     |
-                                                       +------------+
+nvda-22I-0922/
+├── README.md            this file
+├── PLAN.md              the plan I started with, and what changed
+├── DECISIONS.md         why I made each choice, with numbers
+├── challenge.md         the individual lab exercise
+├── submission.json      where everything is, for the grader
+├── compose.yaml         the five services
+├── compose.rehearsal.yaml   adds a fake instructor server for practice runs
+├── Dockerfile           how the app image is built
+├── dvc.yaml, dvc.lock   the DVC pipeline
+├── .env.example         the settings you need (no real secrets)
+├── .github/workflows/ci.yml   the CI job
+├── src/nvda/            the app
+│   ├── config.py        reads settings and stops early if one is wrong
+│   ├── data.py          loads and checks the data
+│   ├── features.py      turns prices into model inputs
+│   ├── model.py         the model, testing and the quality check
+│   ├── policy.py        every threshold, in one place
+│   ├── drift.py         drift detection
+│   ├── registry.py      saves model versions, promote / reject / rollback
+│   ├── train.py         the training pipeline
+│   ├── tracking.py      logging to MLflow
+│   ├── agent.py         the loop that does the six steps above
+│   ├── store.py         files that must survive a restart
+│   ├── client.py        talks to the instructor's server
+│   ├── metrics.py       numbers for Prometheus
+│   ├── api.py           the endpoints
+│   └── mock.py, mock_server.py   the fake instructor server
+├── tests/               the 52 tests
+├── monitoring/          Prometheus, Alertmanager, Grafana and MLflow setup
+├── data/                DVC pointer files (the CSVs are not in Git)
+├── dvc-storage/         where DVC keeps the real data
+├── metrics/             scores from the DVC pipeline
+├── scripts/             small helper scripts
+├── k8s/                 Kubernetes files (bonus)
+└── evidence/            proof: logs, receipts, screenshots, manifests
 ```
 
-| Folder | What is in it |
-|---|---|
-| `src/nvda/` | The application (see "Code map" below) |
-| `tests/` | 52 automated tests |
-| `monitoring/` | Prometheus rules, Alertmanager config, Grafana dashboard, MLflow image |
-| `data/` | DVC pointer files. The CSV files themselves are not in Git. |
-| `dvc-storage/` | The DVC remote, kept in the repository so `dvc pull` works after a clone |
-| `evidence/` | Data and model manifests, drift calibration, rehearsal traces and receipts |
-| `scripts/` | Drift calibration, DVC evaluation stage, MLflow export |
+## How to run it
 
-## Start
-
-Needs Docker with Compose, Git, and DVC (`pip install dvc`).
+You need Docker, Git and DVC (`pip install dvc`).
 
 ```
 git clone https://github.com/aimennnnn/nvda-22I-0922.git
 cd nvda-22I-0922
-dvc pull                      # restores data/nvda.csv and data/train_snapshot.csv
-cp .env.example .env          # then fill in the values (Windows: copy .env.example .env)
+dvc pull
+copy .env.example .env        (on Mac or Linux: cp .env.example .env)
 docker compose up --build -d
 docker compose ps
 ```
 
-The first start trains the first model from `data/nvda.csv`, so `/ready` turns true after
-about 20 seconds.
+The first start trains the first model, so give it about 30 seconds.
 
-| URL | What |
+| Open this | To see |
 |---|---|
-| http://localhost:8000/health | Process is alive |
-| http://localhost:8000/ready | Model is loaded (503 until then) |
-| http://localhost:8000/prediction/latest | Last attempted prediction |
-| http://localhost:8000/metrics | Prometheus metrics |
-| http://localhost:8000/agent/status | What the agent is doing |
-| http://localhost:9090 | Prometheus (alerts under /alerts) |
+| http://localhost:8000/health | The app is alive |
+| http://localhost:8000/ready | The model is loaded |
+| http://localhost:8000/prediction/latest | The latest prediction |
+| http://localhost:8000/metrics | The raw numbers Prometheus reads |
+| http://localhost:8000/agent/status | What the agent is doing right now |
+| http://localhost:9090/alerts | Prometheus alert rules |
 | http://localhost:9093 | Alertmanager |
-| http://localhost:3000 | Grafana, dashboard "NVDA Market Intelligence - Operations" |
-| http://localhost:5000 | MLflow, experiment `nvda-direction` |
+| http://localhost:3000 | Grafana. Dashboards, then "NVDA Market Intelligence - Operations" |
+| http://localhost:5000 | MLflow. Model training, then Experiments, then `nvda-direction` |
 
-Stop with `docker compose down`. Named volumes are kept, so models, receipts and traces
-survive a restart.
+To stop: `docker compose down`. The data is kept in Docker volumes, so nothing is lost
+and it carries on from where it was next time.
 
-## Configuration
+## Settings
 
-Everything is set in `.env` (never committed). `.env.example` lists every key.
+All settings are in `.env`. That file is never committed because it holds secrets.
 
-| Variable | Meaning |
+| Setting | Meaning |
 |---|---|
-| `ROLL_NO` | Roll number, kept as a string |
-| `DATA_MODE` | `offline` (CSV only, never contacts the instructor API) or `replay` |
-| `DATASET_PATH` | Development CSV inside the container, `/data/nvda.csv` |
-| `MARKET_API_URL`, `MARKET_API_TOKEN`, `SESSION_ID` | Instructor connection, required in replay |
-| `POLL_SECONDS` | Fallback poll interval; the server's `poll_seconds` wins when present |
-| `BARS_LIMIT` | Rows requested per snapshot, 1 to 1500 |
-| `EVIDENCE_PATH` | Where logs and receipts are written, `/evidence` |
-| `SLACK_WEBHOOK_URL` | Slack incoming webhook for alerts (secret) |
+| `ROLL_NO` | My roll number |
+| `DATA_MODE` | `offline` uses only the CSV. `replay` talks to the instructor's server. |
+| `DATASET_PATH` | Where the CSV is inside the container |
+| `MARKET_API_URL`, `MARKET_API_TOKEN`, `SESSION_ID` | Given by the instructor for the replay |
+| `POLL_SECONDS` | How often to check for a new day |
+| `BARS_LIMIT` | How many rows to ask for |
+| `EVIDENCE_PATH` | Where logs and receipts go |
+| `SLACK_WEBHOOK_URL` | My Slack webhook (secret) |
 | `GRAFANA_USER`, `GRAFANA_PASSWORD` | Grafana login |
 
-The app checks this at start and stops with a clear message if something is wrong, for
-example `DATA_MODE=replay` without a token. Drift and quality thresholds are not
-configurable: they are fixed in `src/nvda/policy.py`.
+If something is missing or wrong, the app refuses to start and says what the problem is.
 
-### Switching to replay
-
-Edit `.env`: set `DATA_MODE=replay` and fill in `MARKET_API_URL`, `MARKET_API_TOKEN` and
-`SESSION_ID`. Then run the same command, `docker compose up --build -d`. The agent starts
-polling by itself. No other step is needed.
+**For the replay:** set `DATA_MODE=replay`, fill in the three instructor values, and run
+`docker compose up --build -d` again. It starts listening by itself.
 
 ## Test and train
 
 ```
-docker compose exec app python -m pytest -q -p no:cacheprovider     # test
-docker compose exec app python -m nvda.train                        # train
+docker compose exec app python -m pytest -q -p no:cacheprovider
+docker compose exec app python -m nvda.train
 ```
 
-`nvda.train` trains a candidate, runs the quality gate, and promotes or rejects it. In
-offline mode it uses the development CSV. In replay mode it uses the data visible so far.
-To see a rejection on purpose:
+The second command trains a new model and runs the quality check on it. To watch a bad
+model get rejected on purpose:
 
 ```
 docker compose exec app python -m nvda.train --family overfit_demo --trigger demo-reject
 ```
 
-## How one event is handled
+## What I do about drift
 
-1. **FETCH** the snapshot and check that session, event and date match. The raw snapshot is saved once and never overwritten.
-2. **VALIDATE** every bar. Bad rows are rejected, never repaired.
-3. **DRIFT_CHECK** on valid rows, and settle earlier forecasts whose outcome is now known.
-4. **PREDICT**, or **ABSTAIN** if the latest bar is invalid, data is too short, or no model is loaded.
-5. **SUBMIT**. The exact payload is saved to disk first, and retries send the same bytes.
-6. If drift is new: **RETRAIN_REQUESTED**, **TRAIN**, **QUALITY_CHECK**, then **PROMOTE** or **REJECT**, in a background thread so polling continues.
+I check three things, because these are what the brief says can change: the daily price
+move, how wide the day's range is, and the volume. I compare the last 15 days with the
+data the model trained on.
 
-Every step is written to `agent_events.jsonl`. In replay the important ones are also sent
-to `POST /v1/agent-events`, with receipts saved in `agent_receipts.jsonl`.
+When drift shows up, the service **keeps predicting**. It sends the prediction first and
+retrains afterwards. Stopping would cost more marks than a careful guess.
 
-Agent states at `/agent/status`: `STARTING`, `OFFLINE_IDLE`, `WAITING`, `PROCESSING`,
-`SUBMITTED`, `SUBMIT_FAILED`, `CLOSED`, `FINISHED`, `CONFIG_ERROR`.
+The dashboard also shows label shift and prediction shift, so four kinds of drift are
+visible. The full reasoning and the numbers are in `DECISIONS.md`.
 
-## Data versions (DVC)
+## Data versions
 
-| File | Version | Rows | Last date |
+| File | Version | Rows | Ends on |
 |---|---|---|---|
-| `data/nvda.csv` | raw development CSV | 1259 | 2018-02-07 |
-| `data/train_snapshot.csv` | v1, initial training snapshot | 982 | 2016-12-30 |
-| `data/train_snapshot.csv` | v2, changed snapshot (current) | 1259 | 2018-02-07 |
+| `data/nvda.csv` | the full file | 1259 | 2018-02-07 |
+| `data/train_snapshot.csv` | v1 | 982 | 2016-12-30 |
+| `data/train_snapshot.csv` | v2 (current) | 1259 | 2018-02-07 |
 
-Hashes are in `evidence/data_manifest.json`. `dvc repro` runs the `evaluate` stage in
-`dvc.yaml` and writes `metrics/walk_forward.json`; `dvc metrics show` prints it.
+The hashes are in `evidence/data_manifest.json`. `dvc repro` re-runs the evaluation and
+`dvc metrics show` prints the scores.
 
-To go back to v1: find the commit with `git log --oneline -- data/train_snapshot.csv.dvc`,
-then `git checkout <commit> -- data/train_snapshot.csv.dvc dvc.lock` and `dvc checkout`.
+## CI
 
-## Model lifecycle (MLflow)
+On every push and pull request, GitHub Actions:
 
-Each training is one MLflow run in the experiment `nvda-direction`, with parameters,
-metrics, the model file, and tags for the data hash, DVC hash, Git commit, model version
-and the gate decision. The serving model is described by `model_manifest.json` in the
-evidence folder, and every promotion, rejection and rollback is one line in
-`promotions.jsonl` on the `models` volume.
+1. Gets the data back with `dvc pull`.
+2. Runs the DVC pipeline, the tests and one training.
+3. Builds the Docker image, starts it and calls its endpoints.
+4. On `main`, publishes the image to `ghcr.io/aimennnnn/nvda-22i-0922`.
 
-## CI/CD
+The badge at the top of this page shows whether the last run passed.
 
-`.github/workflows/ci.yml` runs on every push and pull request:
+## Practice run (rehearsal)
 
-1. `test`: restores data with `dvc pull`, runs the DVC pipeline, the tests and a training run.
-2. `build`: builds the image, starts it, calls the endpoints and runs the tests inside it.
-3. On `main` and on version tags it publishes the image to
-   `ghcr.io/aimennnnn/nvda-22i-0922`. A tag `v1.0.0` publishes `:1.0.0` and `:latest`.
-
-The registry login uses the token GitHub creates for each run. No secret is stored in the repository.
-
-## Replay rehearsal (local mock)
-
-`compose.rehearsal.yaml` adds a mock of the instructor API made from the development CSV.
-It runs as a separate Compose project, so it has its own volumes and cannot change real
-replay state.
+The real instructor server is only available later, so I built a fake one from the CSV to
+practise against. It sends 38 days, two of them with broken data, and changes the market
+behaviour from day 5.
 
 ```
 docker compose down
 docker compose -p nvda-rehearsal -f compose.yaml -f compose.rehearsal.yaml up --build -d
 ```
 
-The mock releases 38 events with two malformed bars (events 3 and 7) and a market shift
-from event 5. The run recorded in `evidence/rehearsal/` gave:
+What happened in my run (files in `evidence/rehearsal/`):
 
 | What | Result |
 |---|---|
-| Events released / predictions accepted | 38 / 38, every one HTTP 201 on the first attempt |
-| Predicted / abstained | 36 / 2 (both abstentions `INVALID_DATA`, the two malformed bars) |
-| Drift first detected | event 16, eleven events after the shift began |
-| Retraining | 3 drift requests: 1 promoted (`nvda-v3`), 2 rejected by the gate (`nvda-v4`, `nvda-v5`) |
-| MLflow runs | 5 (`bootstrap`, `cutoff_guard`, three `drift_alert`) |
-| Evidence delivered to the mock | 96 records, all receipted |
-| Alerts routed by Alertmanager to Slack | `NvdaDataValidationFailure`, `NvdaDriftDetected`, `NvdaCandidateRejected` |
-| Forecast quality on 36 matured labels | Brier 0.2326 vs baseline 0.2408 (skill 3.4 percent), accuracy 0.611, balanced accuracy 0.50 |
+| Days sent / predictions accepted | 38 / 38 |
+| Predicted / abstained | 36 / 2 (the two broken days) |
+| Drift first noticed | day 16 |
+| Retraining | 3 times: 1 new model accepted, 2 rejected |
+| Training runs in MLflow | 5 |
+| Log records delivered | 96, all with receipts |
+| Slack alerts | bad data, drift, rejected model |
+| Score | Brier 0.2326 vs baseline 0.2408 (lower is better) |
 
-Screenshots of the dashboard, the alerts and the Slack channel are in `evidence/screenshots/`.
+Screenshots are in `evidence/screenshots/`.
 
 ## Evidence
 
-During a run everything is on the `evidence` volume. To copy it out:
+| File | What it holds |
+|---|---|
+| `predictions.jsonl` | Every submission attempt, with the reply |
+| `agent_events.jsonl` | Every step the agent took, with the measured values |
+| `agent_receipts.jsonl` | Receipts for the log records sent to the server |
+| `alertmanager_notifications.jsonl` | The alerts that were sent |
+| `snapshots/` | The data exactly as it was received each day |
+| `model_manifest.json` | Which model is serving, and what it was trained on |
+| `mlflow_runs.json` | All training runs |
+
+To copy the live ones out of Docker:
 
 ```
 docker compose exec app python scripts/export_mlflow.py /evidence/mlflow_runs.json
 docker compose cp app:/evidence ./evidence/export
 ```
 
-| File | Content |
-|---|---|
-| `predictions.jsonl` | One line per submission attempt: payload, HTTP status, receipt |
-| `agent_events.jsonl` | Every agent step with measured values |
-| `agent_receipts.jsonl` | Receipts for evidence sent to the instructor API |
-| `alertmanager_notifications.jsonl` | Alerts that Alertmanager delivered (no secrets) |
-| `snapshots/` | The raw snapshot received for each event |
-| `model_manifest.json` | The serving model: version, hash, cutoff, data version, run id |
-| `mlflow_runs.json` | Export of all training runs |
+## What it can't do
 
-## Limitations
-
-- **Uncertainty.** Next-day direction is close to random. On held-out data the model beats
-  the baseline Brier score by about 1 to 2 percent and its balanced accuracy is about 0.50.
-  It mostly says UP because NVDA rose on about 56 percent of days. The probability is the
-  useful output, not the direction.
-- **No guarantee of returns.** Past behaviour does not predict future prices. This must not
-  be used to trade.
-- **Data availability.** The service only knows daily OHLCV bars. It sees no news, earnings
-  or intraday data, and it abstains when the latest bar is invalid.
-- **Drift.** Detection needs about 12 to 14 sessions after a change, and retraining right
-  after a change has little new data to learn from.
-- **Single instance.** The agent must run as one process. Two copies would both submit.
-- **Local storage.** The DVC remote is a folder in this repository and MLflow uses SQLite.
-  A team would use cloud storage and a database server.
-- **Image tags.** Prometheus, Alertmanager and Grafana use `latest`. Pinned versions would
-  be more reproducible.
-
-## Code map
-
-| File | Job |
-|---|---|
-| `config.py` | Reads and checks environment settings |
-| `data.py` | Loads bars, validates them, computes the snapshot hash |
-| `features.py` | Features and labels from past data only |
-| `model.py` | Model, walk-forward evaluation, baseline, quality gate |
-| `policy.py` | All fixed thresholds |
-| `drift.py` | Data drift (KS) and performance drift |
-| `registry.py` | Model versions, serving pointer, promote, reject, rollback |
-| `train.py` | Training pipeline and command line |
-| `tracking.py` | MLflow logging |
-| `agent.py` | The agent loop and its tools |
-| `store.py` | Files that must survive a restart |
-| `client.py` | HTTP client for the instructor API |
-| `metrics.py` | Prometheus metrics |
-| `api.py` | The REST endpoints |
-| `mock.py`, `mock_server.py` | Local mock of the instructor API |
+- **It is not a crystal ball.** Tomorrow's direction is close to a coin flip. The model
+  beats the simple baseline by 1 to 3 percent. It mostly says UP because NVDA went up on
+  about 56 percent of days.
+- **No promise of profit.** Do not trade with this.
+- **It only sees daily prices and volume.** No news, no earnings, nothing during the day.
+- **Drift takes time to notice,** about 12 to 14 days after a change.
+- **The quality check leans towards the old model.** I explain why in `DECISIONS.md`.
+- **Only one copy should run in replay mode.** Two copies would both try to submit.
+- **Storage is local.** The DVC data lives in this repo and MLflow uses a small file
+  database. A real team would use cloud storage.
 
 AI assistance (Claude) was used for planning and development.

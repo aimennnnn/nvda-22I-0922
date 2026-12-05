@@ -1,5 +1,6 @@
 """Student-hosted REST API (port 8000). The agent starts automatically with the service."""
 import os
+import socket
 import threading
 from contextlib import asynccontextmanager
 
@@ -40,7 +41,7 @@ def create_app(agent: Agent | None = None, start_agent: bool = True) -> FastAPI:
         a = state["agent"]
         return {"status": "ok", "roll_no": a.s.roll_no, "application_version": APP_VERSION,
                 "model_version": a.model_version(), "git_commit": GIT_COMMIT,
-                "data_mode": a.s.data_mode}
+                "data_mode": a.s.data_mode, "instance": socket.gethostname()}
 
     @app.get("/ready")
     def ready():
