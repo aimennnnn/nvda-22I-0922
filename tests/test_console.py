@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from test_agent import make_settings
 
 from nvda.agent import Agent
+from nvda.console import start_demo
 from nvda.api import create_app
 
 
@@ -42,3 +43,24 @@ def test_activity_tells_the_page_when_things_last_happened(tmp_path):
         after = api.get("/activity").json()
         assert after["events_handled"] == 3 and after["last_event_time_utc"] == "2026-01-01T00:00:00Z"
         assert "What is happening now" in api.get("/").text
+
+
+def test_demo_runs_the_practice_market_inside_the_service(tmp_path):
+    import time
+    from conftest import make_frame
+    settings = make_settings(tmp_path, mode="offline")
+    make_frame().to_csv(settings.dataset_path, index=False)          # the full practice data
+    agent = Agent(settings, client=None)
+    agent.bootstrap()
+    state = {"agent": agent}
+    demo = start_demo(state, event_seconds=1.0, start_delay=0.2, poll_seconds=0.05)
+    try:
+        assert state["agent"] is demo and demo.s.data_mode == "replay"
+        assert demo.s.session_id.startswith("demo-")
+        deadline = time.time() + 40
+        while time.time() < deadline and int(demo.status.get("events_handled") or 0) < 3:
+            time.sleep(0.2)
+        assert int(demo.status.get("events_handled") or 0) >= 3
+        assert demo.status.get("last_receipt_id")                    # a prediction was accepted
+    finally:
+        demo.stop_flag.set()

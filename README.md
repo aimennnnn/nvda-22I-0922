@@ -51,7 +51,7 @@ Every step is written to a log file, so later anyone can see what happened and w
 | **Grafana** | Draws graphs | One dashboard with 16 panels: data quality, four kinds of drift, submissions, speed, model versions. |
 | **Alertmanager** | Sends alerts out | When a Prometheus rule fires, it posts a message to my Slack channel. |
 | **GitHub Actions** | Runs jobs on every push (CI) | Runs the tests, builds the Docker image, starts it and checks it answers. On `main` it also publishes the image. |
-| **pytest** | Testing | 61 tests: bad data, no future data leaking in, the prediction format, no duplicate submissions, and model promotion and rejection. |
+| **pytest** | Testing | 62 tests: bad data, no future data leaking in, the prediction format, no duplicate submissions, and model promotion and rejection. |
 | **Kubernetes** | Runs many copies of a container (bonus) | Manifests with health checks are in `k8s/`. See `k8s/README.md`. |
 
 ## Folder layout
@@ -88,7 +88,7 @@ nvda-22I-0922/
 │   ├── console.py       the web page for connecting to the market API
 │   ├── alerts.py        the alerts shown on the web page (and sent to Slack when hosted)
 │   └── mock.py, mock_server.py   the fake instructor server
-├── tests/               the 61 tests
+├── tests/               the 62 tests
 ├── monitoring/          Prometheus, Alertmanager, Grafana and MLflow setup
 ├── data/                DVC pointer files (the CSVs are not in Git)
 ├── dvc-storage/         where DVC keeps the real data
@@ -138,6 +138,10 @@ Open the link and you get a small page with:
 - **Connect to the market API**: paste the API base URL, the token and the session ID,
   press Connect, and the service starts listening, predicting and submitting by itself.
   The token is only used to call the API. It is not shown, logged or stored in a file.
+- **Run the drift demo**: a button that needs no market API. It plays the last 38 days
+  of the practice data inside the service, one every 10 seconds (about 7 minutes), with
+  two broken days and a sudden market change put in on purpose. You can watch it skip
+  the bad days, detect drift, retrain, and deploy or reject the new model by itself.
 - **What is happening now**: one plain sentence that says whether it is connected, how
   many days it has handled, when the last new day arrived and how often it checks for
   the next one. The page updates by itself every 3 seconds, so there is nothing to refresh.
@@ -315,6 +319,9 @@ Screenshots are in `evidence/screenshots/`:
 | `grafana dashboard drift.png` | The drift graphs in Grafana |
 | `grafana dashboard lifecycle etc.png` | The model and submission graphs in Grafana |
 | `slack alerts.png` | The alerts arriving in Slack |
+| `slack alerts app down and rejected.png` | More Slack alerts: rejected model, and the app going down and coming back |
+| `mlflow three runs.png` | The three training runs in MLflow (one accepted, two rejected) |
+| `grafana dashboard idle.png` | The Grafana dashboard with no drift, for comparison |
 | `render deploy live.png` | The app deployed and live on Render |
 | `hosted connect page test.png` | The hosted page after connecting it to the mock API |
 

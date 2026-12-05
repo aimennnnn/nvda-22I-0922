@@ -6,6 +6,8 @@ The token is used only to call the market API. It is never shown, logged or retu
 import dataclasses
 import os
 import threading
+import time
+import uuid
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -14,6 +16,8 @@ from . import alerts
 from .agent import Agent
 from .client import MarketClient
 from .config import validate_settings
+from .data import load_csv_bars
+from .mock import LocalClient, MockMarket, apply_shift
 from .registry import now_utc
 
 
@@ -33,6 +37,48 @@ def start_replay(state: dict, url: str, token: str, session_id: str) -> Agent:
     return agent
 
 
+def start_demo(state: dict, event_seconds: float = 10.0, start_delay: float = 45.0,
+               poll_seconds: float = 2.0) -> Agent:
+    """Run the practice market inside this process, so drift, alerts and retraining can be
+    watched on the page without any outside API. It replays the last days of the practice
+    data one by one, with two broken days and a sudden market change put in on purpose."""
+    old = state["agent"]
+    bars = load_csv_bars(old.s.dataset_path)
+    warmup = len(bars) - 39
+    if warmup < 400:
+        raise RuntimeError("The practice data is too short to run the demo.")
+    bars = apply_shift(bars, warmup + 4, 3.0)                 # the market changes from day 5
+    session_id = "demo-" + uuid.uuid4().hex[:6]
+    market = MockMarket(bars, warmup=warmup, session_id=session_id, token="demo",
+                        roll_no=old.s.roll_no, window_seconds=event_seconds * 0.8,
+                        poll_seconds=poll_seconds)
+    market.faults[3] = "null_close"
+    market.faults[7] = "duplicate_date"
+    settings = dataclasses.replace(old.s, data_mode="replay", market_api_token="demo",
+                                   market_api_url="built-in practice market",
+                                   session_id=session_id)
+    validate_settings(settings)
+    old.stop_flag.set()
+    alerts.clear()
+    agent = Agent(settings, client=LocalClient(market, "demo"))
+    agent._save_status(state="STARTING", finished=False, warmed_up=False,
+                       events_handled=0, last_event_time_utc=None)
+    state["agent"] = agent
+    threading.Thread(target=agent.run_forever, name="agent", daemon=True).start()
+
+    def release_days():
+        if agent.stop_flag.wait(start_delay):
+            return
+        while not agent.stop_flag.is_set() and market.advance():
+            time.sleep(event_seconds * 0.8)
+            market.close()
+            time.sleep(event_seconds * 0.2)
+        market.finish()
+
+    threading.Thread(target=release_days, name="demo-market", daemon=True).start()
+    return agent
+
+
 def register_console(app, state: dict) -> None:
     connect_key = os.getenv("CONNECT_KEY", "")
 
@@ -46,6 +92,23 @@ def register_console(app, state: dict) -> None:
         return {"data_mode": a.s.data_mode, "market_api_url": a.s.market_api_url or None,
                 "session_id": a.s.session_id or None, "roll_no": a.s.roll_no,
                 "key_required": bool(connect_key)}
+
+    @app.post("/demo")
+    async def demo(request: Request):
+        try:
+            body = await request.json()
+        except ValueError:
+            body = {}
+        if connect_key and str(body.get("connect_key", "")) != connect_key:
+            return JSONResponse({"ok": False, "message": "Wrong connect key."}, status_code=403)
+        try:
+            agent = start_demo(state)
+        except RuntimeError as exc:
+            return JSONResponse({"ok": False, "message": str(exc)}, status_code=422)
+        return {"ok": True, "session_id": agent.s.session_id,
+                "message": "Demo started. The first day arrives in about 45 seconds, then one "
+                           "every 10 seconds. Watch Alerts: bad data on days 3 and 7, then "
+                           "drift and retraining."}
 
     @app.get("/activity")
     def activity():
@@ -139,6 +202,11 @@ PAGE = """<!doctype html>
  <button id="go">Connect</button><div id="msg"></div>
 </div>
 
+<div class="card"><h2>Try it without a market API</h2>
+ <div class="k">Runs a practice market inside this service: 38 days, one every 10 seconds (about 7 minutes). Days 3 and 7 are broken on purpose, and the market changes suddenly from day 5, so you can watch the service skip bad data, detect drift, retrain and deploy or reject the new model by itself.</div>
+ <button id="demo" style="background:#38bdf8;color:#082f49">Run the drift demo</button><div id="demomsg" style="margin-top:12px;font-size:14px"></div>
+</div>
+
 <div class="card"><h2>Status</h2><div class="grid">
  <div class="tile"><div class="k">Mode</div><div class="v" id="mode">...</div></div>
  <div class="tile"><div class="k">Connected to</div><div class="v" id="target">...</div></div>
@@ -223,6 +291,16 @@ $("go").onclick = async () => {
     $("msg").className = j.ok ? "ok" : "bad"; $("msg").textContent = j.message;
     if(j.ok){ $("token").value = ""; }
   }catch(e){ $("msg").className = "bad"; $("msg").textContent = "Could not reach the service."; }
+  refresh();
+};
+$("demo").onclick = async () => {
+  $("demomsg").className = ""; $("demomsg").textContent = "Starting...";
+  try{
+    const r = await fetch("/demo", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({connect_key:$("key").value})});
+    const j = await r.json();
+    $("demomsg").className = j.ok ? "ok" : "bad"; $("demomsg").textContent = j.message;
+  }catch(e){ $("demomsg").className = "bad"; $("demomsg").textContent = "Could not reach the service."; }
   refresh();
 };
 refresh(); setInterval(refresh, 3000);
