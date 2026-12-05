@@ -1,0 +1,15 @@
+{
+  "window": 15,
+  "reference": 250,
+  "thresholds": {
+    "ret1": 0.5,
+    "range": 0.65,
+    "log_volume": 0.8
+  },
+  "days_checked": 990,
+  "false_alarm_rate_on_dev_data": 0.0081,
+  "detection": {
+    "volatility_x2.5": 12,
+    "volume_x3": 14
+  }
+}
