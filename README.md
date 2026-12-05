@@ -51,7 +51,7 @@ Every step is written to a log file, so later anyone can see what happened and w
 | **Grafana** | Draws graphs | One dashboard with 16 panels: data quality, four kinds of drift, submissions, speed, model versions. |
 | **Alertmanager** | Sends alerts out | When a Prometheus rule fires, it posts a message to my Slack channel. |
 | **GitHub Actions** | Runs jobs on every push (CI) | Runs the tests, builds the Docker image, starts it and checks it answers. On `main` it also publishes the image. |
-| **pytest** | Testing | 55 tests: bad data, no future data leaking in, the prediction format, no duplicate submissions, and model promotion and rejection. |
+| **pytest** | Testing | 61 tests: bad data, no future data leaking in, the prediction format, no duplicate submissions, and model promotion and rejection. |
 | **Kubernetes** | Runs many copies of a container (bonus) | Manifests with health checks are in `k8s/`. See `k8s/README.md`. |
 
 ## Folder layout
@@ -86,8 +86,9 @@ nvda-22I-0922/
 │   ├── metrics.py       numbers for Prometheus
 │   ├── api.py           the endpoints
 │   ├── console.py       the web page for connecting to the market API
+│   ├── alerts.py        the alerts shown on the web page (and sent to Slack when hosted)
 │   └── mock.py, mock_server.py   the fake instructor server
-├── tests/               the 55 tests
+├── tests/               the 61 tests
 ├── monitoring/          Prometheus, Alertmanager, Grafana and MLflow setup
 ├── data/                DVC pointer files (the CSVs are not in Git)
 ├── dvc-storage/         where DVC keeps the real data
@@ -137,7 +138,13 @@ Open the link and you get a small page with:
 - **Connect to the market API**: paste the API base URL, the token and the session ID,
   press Connect, and the service starts listening, predicting and submitting by itself.
   The token is only used to call the API. It is not shown, logged or stored in a file.
+- **What is happening now**: one plain sentence that says whether it is connected, how
+  many days it has handled, when the last new day arrived and how often it checks for
+  the next one. The page updates by itself every 3 seconds, so there is nothing to refresh.
 - **Status**: mode, agent state, last event, model version, drift, last receipt.
+- **Alerts**: a live list of what the service noticed or did by itself: bad data, drift,
+  retraining started, a new model deployed or rejected, a failed submission. The newest
+  problem also shows as a red bar at the top of the page. The same list is at `/alerts`.
 - **Latest prediction** and links to every endpoint.
 
 What runs there: the whole app, so data checks, drift detection, training, retraining,
@@ -145,12 +152,52 @@ the quality check and submissions all work on the hosted copy. What does not run
 Prometheus, Grafana, Alertmanager and MLflow. Render's free plan runs one container, so
 those four stay in the Docker Compose stack.
 
+Because Alertmanager is not there, the hosted app raises its own alerts (the Alerts list
+above). If `DIRECT_SLACK_WEBHOOK_URL` is set in Render, it also sends each alert to Slack.
+
 Two things to know about the free plan: it forgets its files if the service restarts,
 and it would sleep when idle, so the app calls its own `/health` every 10 minutes to stay
-awake. It is built from `Dockerfile.render`.
+awake. As a backup, cron-job.org and UptimeRobot also call `/health` every 5 minutes.
+It is built from `Dockerfile.render`.
 
 Only one copy should be connected to the market API at a time: either the hosted one
 through this page, or the Compose stack through `.env`.
+
+### How I tested it without the real market API
+
+The real market API was not out yet, so I needed something to test against. With
+Claude's help I made a fake copy of it (a mock, in `src/nvda/mock_server.py`). It sends
+38 days one by one, with two broken days and a sudden market change put in on purpose.
+
+I tested the app against it in two places:
+
+1. **On my laptop, in Docker.** This is the practice run further down.
+2. **On the hosted app.** I put the mock on Render for a short time, pasted its URL,
+   token and session ID into the connect page and pressed Connect. The app switched to
+   replay mode and started listening
+   (`evidence/screenshots/hosted connect page test.png`).
+
+What happened on the hosted app (5 December, 38 days sent, one every 8 seconds):
+
+| What | Result |
+|---|---|
+| Days handled | 37 of 38 |
+| Predictions accepted | 36 (34 predicted, 2 skipped on the two broken days) |
+| Drift | noticed during the run |
+| Retraining | 4 times: 2 new models deployed, 2 rejected |
+| Log records delivered | 93, none left waiting |
+| Score | Brier 0.2333 vs baseline 0.2427 (lower is better) |
+
+The two days that did not go through were the first two. The model had been trained on
+dates later than the replay start, so it had to be retrained before the first
+prediction. On Render's small free server that took longer than the 8 seconds a day
+stays open, so day 1 was sent too late and day 2 was missed. After that, 36 of 36 went
+through.
+
+I fixed this in the code: the app now does that retraining while it is still waiting
+for the first day, not when the first day arrives. There is a test for it
+(`test_model_trained_past_the_replay_start_is_retrained_while_waiting`). I did not have
+time to run the hosted test a second time after the fix.
 
 ## Settings
 
@@ -201,6 +248,10 @@ visible. The full reasoning and the numbers are in `DECISIONS.md`.
 
 ## Data versions
 
+I made two versions of the training data on purpose, and both are saved with DVC.
+Version 1 stops at the end of 2016. Version 2 adds 277 newer days. So there is a
+"before" and an "after", and I can go back to the old one any time.
+
 | File | Version | Rows | Ends on |
 |---|---|---|---|
 | `data/nvda.csv` | the full file | 1259 | 2018-02-07 |
@@ -209,6 +260,13 @@ visible. The full reasoning and the numbers are in `DECISIONS.md`.
 
 The hashes are in `evidence/data_manifest.json`. `dvc repro` re-runs the evaluation and
 `dvc metrics show` prints the scores.
+
+To get version 1 back:
+
+```powershell
+git checkout b6146ab -- data/train_snapshot.csv.dvc
+dvc checkout
+```
 
 ## CI
 
@@ -245,7 +303,20 @@ What happened in my run (files in `evidence/rehearsal/`):
 | Slack alerts | bad data, drift, rejected model |
 | Score | Brier 0.2326 vs baseline 0.2408 (lower is better) |
 
-Screenshots are in `evidence/screenshots/`.
+Screenshots are in `evidence/screenshots/`:
+
+| Screenshot | What it shows |
+|---|---|
+| `docker_compose.png` | The containers running in Docker |
+| `github pull req checks.png` | The CI checks passing on the pull request |
+| `git merge.png` | The pull request merged |
+| `mlflow training runs.png` | The training runs in MLflow |
+| `prometheus alert rulez.png` | The alert rules in Prometheus |
+| `grafana dashboard drift.png` | The drift graphs in Grafana |
+| `grafana dashboard lifecycle etc.png` | The model and submission graphs in Grafana |
+| `slack alerts.png` | The alerts arriving in Slack |
+| `render deploy live.png` | The app deployed and live on Render |
+| `hosted connect page test.png` | The hosted page after connecting it to the mock API |
 
 ## Evidence
 

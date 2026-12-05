@@ -174,3 +174,23 @@ def test_replay_mode_rejects_missing_credentials(tmp_path):
     broken = Settings(**{**s.__dict__, "market_api_token": ""})
     with pytest.raises(RuntimeError, match="MARKET_API_TOKEN"):
         validate_settings(broken)
+
+
+def test_model_trained_past_the_replay_start_is_retrained_while_waiting(tmp_path):
+    settings = make_settings(tmp_path)
+    make_frame().to_csv(settings.dataset_path, index=False)   # development data runs past the start
+    bars = frame_to_bars(make_frame())
+    market = MockMarket(bars, warmup=WARMUP, token="tok", roll_no="22I-0922")
+    agent = Agent(settings, client=LocalClient(market, "tok"), sleep=lambda s: None)
+    agent.bootstrap()
+    last_warmup_date = bars[WARMUP - 1]["date"]
+    assert agent.manifest["trained_through"] > last_warmup_date
+    agent.poll_once()                                    # WAITING: warm-up retrains the model
+    assert agent.manifest["trained_through"] <= last_warmup_date
+    market.advance()
+    agent.poll_once()
+    payload, _ = market.predictions["evt-0001"]
+    assert payload["status"] == "PREDICTED"
+    late = [e for e in lines(tmp_path, "agent_events.jsonl")
+            if e["action"] == "TRAIN" and e["event_id"] == "evt-0001"]
+    assert late == []                                    # nothing left to train when the event came

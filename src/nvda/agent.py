@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
+from . import alerts
 from . import metrics as m
 from . import model as M
 from . import policy
@@ -102,6 +103,10 @@ class Agent:
             record["evidence_id"] = evidence_id
         self.store.append("agent_events.jsonl", record)
         self._save_status(last_action=action)
+        try:
+            alerts.record(action, record["outcome"], details, event_id, record["timestamp_utc"])
+        except Exception:                                              # noqa: BLE001
+            log.exception("could not record the alert")      # an alert must never stop the agent
         log.info("agent %s -> %s", action, outcome, extra={"event": action, "event_id": event_id})
         return evidence_id
 
@@ -402,6 +407,8 @@ class Agent:
         m.LATENCY.observe(time.perf_counter() - started)
         m.EVENTS.labels(decision["status"]).inc()
         m.LAST_EVENT_TIME.set(time.time())
+        self._save_status(last_event_time_utc=now_utc(),
+                          events_handled=int(self.status.get("events_handled", 0)) + 1)
         self.submit(record, deadline)
 
         # adaptation happens AFTER the prediction is sent, in the background
@@ -493,6 +500,7 @@ class Agent:
         session = reply.body
         if isinstance(session.get("poll_seconds"), (int, float)) and session["poll_seconds"] > 0:
             wait = float(session["poll_seconds"])
+        self.poll_wait = wait                              # shown on the web page
         if session.get("session_id") != self.s.session_id:
             log.error("session id mismatch: expected %s", self.s.session_id)
             self._save_status(state="CONFIG_ERROR")
@@ -524,10 +532,17 @@ class Agent:
             return
         if reply.status == 200 and isinstance(reply.body.get("bars"), list):
             checked = validate_bars(reply.body["bars"])
-            self._merge_history(checked.frame)
+            frame = self._merge_history(checked.frame)
             self.trace("FETCH", "WARM_UP", {"rows": len(reply.body["bars"]),
                                             "rows_valid": int(len(checked.frame))})
             self._save_status(warmed_up=True)
+            # If the serving model was trained on dates after this history, it cannot be used
+            # for the first event. Retrain now, while waiting, so the first event is not late.
+            last = str(checked.frame["date"].iloc[-1]) if len(checked.frame) else None
+            if last and self.manifest and self.manifest["trained_through"] > last:
+                frame = frame[frame["date"] <= last].reset_index(drop=True)
+                self._retrain(frame, "cutoff_guard", None, self.s.session_id,
+                              canonical_sha256(reply.body["bars"]), None)
 
     def _finish(self, session: dict) -> None:
         """Replay is over: use the final bar to settle the last forecast, then stop predicting."""

@@ -30,3 +30,15 @@ def test_connect_switches_to_replay_and_never_returns_the_token(tmp_path):
         assert info == {"data_mode": "replay", "market_api_url": "http://127.0.0.1:9",
                         "session_id": "s-1", "roll_no": "22I-0922", "key_required": False}
         assert "secret-token" not in reply.text + api.get("/connection").text + api.get("/").text
+
+
+def test_activity_tells_the_page_when_things_last_happened(tmp_path):
+    agent = Agent(make_settings(tmp_path, mode="offline"), client=None)
+    with TestClient(create_app(agent, start_agent=False)) as api:
+        before = api.get("/activity").json()
+        assert before["events_handled"] == 0 and before["last_event_time_utc"] is None
+        assert before["poll_seconds"] > 0 and before["server_time_utc"]
+        agent._save_status(events_handled=3, last_event_time_utc="2026-01-01T00:00:00Z")
+        after = api.get("/activity").json()
+        assert after["events_handled"] == 3 and after["last_event_time_utc"] == "2026-01-01T00:00:00Z"
+        assert "What is happening now" in api.get("/").text
