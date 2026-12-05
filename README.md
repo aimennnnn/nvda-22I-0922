@@ -249,5 +249,3 @@ docker compose cp app:/evidence ./evidence/export
 - **Only one copy should run in replay mode.** Two copies would both try to submit.
 - **Storage is local.** The DVC data lives in this repo and MLflow uses a small file
   database. A real team would use cloud storage.
-
-AI assistance (Claude) was used for planning and development.
