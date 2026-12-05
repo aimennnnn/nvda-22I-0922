@@ -1,0 +1,13 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+mlruns/
+mlartifacts/
+*.db
+/models/
+/state/
+/evidence/runtime/
+.dvc/cache/
+.dvc/tmp/

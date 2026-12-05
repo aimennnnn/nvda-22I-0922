@@ -1,0 +1,25 @@
+{
+  "dvc_remote": "dvc-storage/ (inside this repository, so `dvc pull` works after a clone)",
+  "files": [
+    {
+      "path": "data/nvda.csv",
+      "version": "raw",
+      "note": "Complete NVDA development CSV (NVDA rows of all_stocks_5yr.csv)",
+      "rows": 1259,
+      "first_date": "2013-02-08",
+      "last_date": "2018-02-07",
+      "sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48",
+      "dvc_md5": "42b763422347afac23e5491c4f9b03a7"
+    },
+    {
+      "path": "data/train_snapshot.csv",
+      "version": "v1",
+      "note": "Initial training snapshot: sessions up to 2016-12-30; later sessions held out",
+      "rows": 982,
+      "first_date": "2013-02-08",
+      "last_date": "2016-12-30",
+      "sha256": "a514b7dde39421f3c863a7c738ef1eaf81c6d95dbc4adbdab24ff6cad463aeae",
+      "dvc_md5": "fd9555361fb0bf0aa65fb5508e3f1649"
+    }
+  ]
+}
