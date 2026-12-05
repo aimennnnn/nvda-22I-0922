@@ -23,7 +23,7 @@ def test_endpoints_before_and_after_the_model_is_ready(tmp_path):
         text = api.get("/metrics").text
         assert all(name in text for name in REQUIRED_METRICS)   # visible before the first event
 
-        agent.run_forever()                                   # offline: train, predict once, stop
+        agent.run_forever()                                   
         ready = api.get("/ready")
         assert ready.status_code == 200 and ready.json() == {"ready": True, "model_version": "nvda-v1"}
         assert api.get("/prediction/latest").json()["status"] == "PREDICTED"

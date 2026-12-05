@@ -1,0 +1,52 @@
+groups:
+  - name: nvda-data-and-drift
+    rules:
+      - alert: NvdaDriftDetected
+        expr: nvda_drift_detected == 1
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Drift detected on NVDA inputs or prediction quality"
+          description: "The agent flagged drift and requests retraining automatically. Worst KS statistic: {{ with query \"max(nvda_drift_statistic)\" }}{{ . | first | value | printf \"%.2f\" }}{{ end }}"
+
+      - alert: NvdaDataValidationFailure
+        expr: increase(nvda_data_validation_failures_total[2m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Malformed market data was rejected"
+          description: "{{ $value | printf \"%.0f\" }} bar(s) failed validation in the last 2 minutes. Affected events are abstained, not guessed."
+
+  - name: nvda-service
+    rules:
+      - alert: NvdaAppDown
+        expr: up{job="nvda-app"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "NVDA app is not answering scrapes"
+
+      - alert: NvdaModelNotReady
+        expr: nvda_model_ready == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No model is loaded, predictions would be abstained"
+
+      - alert: NvdaSubmissionFailures
+        expr: increase(nvda_submission_failures_total[5m]) > 3
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prediction submissions are failing"
+          description: "{{ $value | printf \"%.0f\" }} failed attempts in 5 minutes."
+
+      - alert: NvdaCandidateRejected
+        expr: increase(nvda_model_retrains_total{outcome="rejected"}[5m]) > 0
+        labels:
+          severity: info
+        annotations:
+          summary: "A retrained candidate failed the quality gate; the old model keeps serving"

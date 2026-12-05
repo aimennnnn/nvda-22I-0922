@@ -3,7 +3,7 @@ import os
 import threading
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
@@ -39,7 +39,8 @@ def create_app(agent: Agent | None = None, start_agent: bool = True) -> FastAPI:
         """Is the process alive? (Says nothing about the model.)"""
         a = state["agent"]
         return {"status": "ok", "roll_no": a.s.roll_no, "application_version": APP_VERSION,
-                "git_commit": GIT_COMMIT, "data_mode": a.s.data_mode}
+                "model_version": a.model_version(), "git_commit": GIT_COMMIT,
+                "data_mode": a.s.data_mode}
 
     @app.get("/ready")
     def ready():
@@ -69,6 +70,22 @@ def create_app(agent: Agent | None = None, start_agent: bool = True) -> FastAPI:
                 "state": st.get("state"), "last_action": st.get("last_action"),
                 "model_version": a.model_version(), "drift_detected": bool(st.get("drift_detected")),
                 "last_receipt_id": st.get("last_receipt_id")}
+
+    @app.post("/internal/alerts")
+    async def alert_webhook(request: Request):
+        """Alertmanager also posts every notification here. We keep a redacted record
+        (alert names, status, times; no webhook URL) as delivery evidence."""
+        a = state["agent"]
+        body = await request.json()
+        for alert in body.get("alerts", []) if isinstance(body, dict) else []:
+            a.store.append("alertmanager_notifications.jsonl", {
+                "received_utc": __import__("time").strftime("%Y-%m-%dT%H:%M:%SZ", __import__("time").gmtime()),
+                "receiver": body.get("receiver"), "status": alert.get("status"),
+                "alertname": alert.get("labels", {}).get("alertname"),
+                "severity": alert.get("labels", {}).get("severity"),
+                "summary": alert.get("annotations", {}).get("summary"),
+                "starts_at": alert.get("startsAt"), "ends_at": alert.get("endsAt")})
+        return {"ok": True}
 
     return app
 
