@@ -268,8 +268,7 @@ docker compose cp app:/evidence ./evidence/export
 
 ## What it can't do
 
-- **It is not a crystal ball.** Tomorrow's direction is close to a coin flip. The model
-  beats the simple baseline by 1 to 3 percent. It mostly says UP because NVDA went up on
+- The model beats the simple baseline by 1 to 3 percent. It mostly says UP because NVDA went up on
   about 56 percent of days.
 - **No promise of profit.** Do not trade with this.
 - **It only sees daily prices and volume.** No news, no earnings, nothing during the day.
